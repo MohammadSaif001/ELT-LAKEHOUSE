@@ -63,7 +63,7 @@ def orchestrate(args, send_report: bool = False) -> None:
         elif args.silver_runner:
             from elt_lakehouse.spark.jobs.silver_job import run_silver_processing
 
-            run_silver_processing()
+            run_silver_processing(spark=spark)
         elif args.build_pool:
             from elt_lakehouse.spark.jobs.pool_job import run_pool_job
 
@@ -75,7 +75,7 @@ def orchestrate(args, send_report: bool = False) -> None:
         elif args.bronze_runner:
             from elt_lakehouse.spark.jobs.bronze_job import run_bronze_ingestion
 
-            run_bronze_ingestion()
+            run_bronze_ingestion(spark=spark)
 
         elif args.launch_dashboard:
             import webbrowser
