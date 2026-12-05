@@ -1,15 +1,25 @@
 # Synthetic data generators
 
-The generators create the local Olist-style dataset consumed by the ELT
-pipeline. Pool builders create reusable customer, product, and seller IDs;
-dataset builders then generate related records and write Parquet files under
-`storage/generated/`.
+This package builds the pools and synthetic Olist-style records consumed by the
+ELT pipeline. Generation is chunked and can use multiple worker processes.
 
-`base/` contains shared chunking, multiprocessing, distribution, loading, and
-saving helpers. Entity folders contain the domain-specific generators and build
-functions.
+## Generation flow
 
-Generation is controlled by [`config/generator_config.yaml`](../../../config/generator_config.yaml).
-Use `--build-pool` before `--build-dataset`, or run `--run-pipeline` to execute
-the dependency order automatically. Generated files are local artifacts and
-should not be committed.
+1. Build reusable customer, product, and seller pools.
+2. Generate related customer, geolocation, order, item, payment, review, product,
+   and seller datasets.
+3. Store the batch under `storage/generated/<batch_id>/` and write
+   `_manifest.json` with the expected Parquet filenames and row counts.
+
+Shared chunking, multiprocessing, distribution, loading, and saving logic lives
+in `base/`; entity-specific builders live in their respective folders.
+
+## Run generation
+
+Settings are in
+[`config/generator_config.yaml`](../../../config/generator_config.yaml). Run
+`--build-pool` before `--build-dataset`, or use `--all` to run the pipeline in
+dependency order. Pass `--batch-id <id>` when replaying an existing batch.
+
+Generated pools and Parquet files are local runtime data and should not be
+committed.

@@ -6,8 +6,8 @@ from elt_lakehouse.spark.common.logger import get_logger
 
 logger = get_logger(__name__)
 
-INPUT_PATH = "storage/generated/generated_orders_data.parquet"
-OUTPUT_PATH = "storage/bronze/orders_delta"
+FILE_NAME = "generated_orders_data.parquet"
+TABLE_NAME = "orders_delta"
 GEN_CONFIG = load_yaml("spark_config.yaml")["spark"]["bronze"]
 
 
@@ -17,26 +17,26 @@ def ingest_orders(spark: SparkSession) -> None:
     try:
         logger.info(
             "Starting order ingestion: input_path=%s, output_path=%s",
-            INPUT_PATH,
-            OUTPUT_PATH,
+            FILE_NAME,
+            TABLE_NAME,
         )
 
         ingestor(
-            input_path=INPUT_PATH,
-            output_path=OUTPUT_PATH,
+            file_name=FILE_NAME,
+            table_name=TABLE_NAME,
             spark=spark,
             mode=GEN_CONFIG["mode"],
         )
 
         logger.info(
             "Order ingestion completed successfully: output_path=%s",
-            OUTPUT_PATH,
+            TABLE_NAME,
         )
 
     except Exception:
         logger.exception(
             "Order ingestion failed: input_path=%s, output_path=%s",
-            INPUT_PATH,
-            OUTPUT_PATH,
+            FILE_NAME,
+            TABLE_NAME,
         )
         raise

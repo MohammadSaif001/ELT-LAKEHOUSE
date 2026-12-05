@@ -1,5 +1,5 @@
 import shutil
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pyarrow.parquet as pq
@@ -20,7 +20,7 @@ def build_products(output_dir: str) -> None:
     """Loads product pool data and saves it to the generated datasets folder."""
     pool_file: str = "product_pool.parquet"
     output_file: str = "generated_products_data.parquet"
-    started_at: datetime = datetime.now(timezone.utc)
+    started_at: datetime = datetime.now(UTC)
 
     try:
         pool_path = POOLS_DIR / pool_file
@@ -35,9 +35,7 @@ def build_products(output_dir: str) -> None:
             record_count = len(products)
             save_generated_data(products, output_file, output_dir)
 
-        duration_seconds: float = (
-            datetime.now(timezone.utc) - started_at
-        ).total_seconds()
+        duration_seconds: float = (datetime.now(UTC) - started_at).total_seconds()
         logger.info(
             "Product dataset generated successfully: records=%d, path=%s/%s, duration_s=%.2f",
             record_count,

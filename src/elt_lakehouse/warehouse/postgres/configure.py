@@ -6,8 +6,8 @@ import psycopg
 
 dotenv.load_dotenv()
 
-from elt_lakehouse.spark.common.paths import POSTGRES_DIR
 from elt_lakehouse.spark.common.logger import get_logger
+from elt_lakehouse.spark.common.paths import POSTGRES_DIR
 
 logger = get_logger(__name__)
 
@@ -52,7 +52,7 @@ def create_postgres_connection(
         )
         logger.info("PostgreSQL connection established: database=%s", database)
         return connection
-    except psycopg.Error as error:
+    except psycopg.Error:
         logger.exception(
             "PostgreSQL connection failed: host=%s port=%s database=%s",
             host,
@@ -109,6 +109,7 @@ def configure_postgres_from_environment() -> None:
         database=POSTGRES_DATABASE,
     ) as connection:
         apply_postgres_schema(connection=connection, sql_files=sql_files)
+
 
 if __name__ == "__main__":
     configure_postgres_from_environment()

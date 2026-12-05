@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from elt_lakehouse.generators.customers.build_customers import build_customers
@@ -16,6 +16,13 @@ from elt_lakehouse.generators.reviews.build_reviews import build_reviews
 from elt_lakehouse.generators.sellers.build_sellers import build_sellers
 from elt_lakehouse.spark.common.logger import get_logger
 from elt_lakehouse.spark.utils.memory import monitor_memory
+from elt_lakehouse.tracking.context import get_context
+from elt_lakehouse.tracking.ids import IDGenerator
+from elt_lakehouse.tracking.manifest import (
+    EXPECTED_TABLES,
+    get_batch_dir,
+    write_manifest,
+)
 
 logger = get_logger(__name__)
 
@@ -26,12 +33,23 @@ logger = get_logger(__name__)
 
 @monitor_memory
 def run_dataset_job(output_dir: str = "storage/generated") -> None:
-    start_time: datetime = datetime.now(timezone.utc)
+    start_time: datetime = datetime.now(UTC)
+
+    ctx = get_context()
+    batch_id = ctx.get("batch_id")
+
+    if not batch_id or batch_id == "-":
+        batch_id = IDGenerator.batch_id()
+    run_id = ctx.get("run_id", "-")
+
+    batch_dir = get_batch_dir(batch_id)
+
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
     logger.info(
-        "Starting dataset generation. Output directory=%s",
-        output_path,
+        "Starting dataset generation. batch_id=%s output_dir=%s",
+        batch_id,
+        batch_dir,
     )
 
     generators: list[tuple[str, Callable]] = [
@@ -50,11 +68,25 @@ def run_dataset_job(output_dir: str = "storage/generated") -> None:
             logger.info("Generating dataset:%s", dataset_name)
             build_function(output_path)
 
-        elapsed: float = (datetime.now(timezone.utc) - start_time).total_seconds()
-        logger.info(
-            "Dataset generation completed successfully in duration_s=%.2f",
-            elapsed,
+        for filename in EXPECTED_TABLES.values():
+            src_file = output_path / filename
+            dest_file = batch_dir / filename
+            if src_file.is_file() and not dest_file.is_file():
+                src_file.replace(dest_file)
+
+        manifest_path = write_manifest(
+            batch_dir=batch_dir,
+            batch_id=batch_id,
+            run_id=run_id,
         )
+
+        elapsed: float = (datetime.now(UTC) - start_time).total_seconds()
+        logger.info(
+            "Dataset generation completed successfully in duration_s=%.2f manifest=%s",
+            elapsed,
+            manifest_path,
+        )
+        return manifest_path
     except Exception:
         logger.exception("An error occurred during dataset generation.")
         raise

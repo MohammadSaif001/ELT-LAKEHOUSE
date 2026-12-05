@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from elt_lakehouse.config.config_loader import load_yaml
 from elt_lakehouse.generators.base.data_loading import (
@@ -23,7 +23,7 @@ def build_payments(output_dir: str) -> None:
     orders_file: str = "generated_orders_data.parquet"
     order_items_file: str = "generated_order_items_data.parquet"
     output_file: str = "generated_payments_data.parquet"
-    started_at: datetime = datetime.now(timezone.utc)
+    started_at: datetime = datetime.now(UTC)
     FALLBACK_TOTAL: int = GEN_CONFIG["fallback_total_value"]
 
     try:
@@ -70,9 +70,7 @@ def build_payments(output_dir: str) -> None:
         )
         save_generated_data(payments, output_file, output_dir)
 
-        duration_seconds: float = (
-            datetime.now(timezone.utc) - started_at
-        ).total_seconds()
+        duration_seconds: float = (datetime.now(UTC) - started_at).total_seconds()
         logger.info(
             "Payment dataset generated successfully: records=%d, path=%s/%s, duration_s=%.2f",
             len(payments),

@@ -266,8 +266,10 @@ def _stage_execution(
             STATUS_UNKNOWN,
             None,
             None,
-            f"No log events found for stage '{stage.label}' in the latest run window. "
-            "The stage may not have been reached or the log may not cover it.",
+            (
+                f"No log events found for stage '{stage.label}' in the latest run window. "
+                "The stage may not have been reached or the log may not cover it."
+            ),
         )
 
     last_activity = _parse_ts(stage_events[-1].timestamp)
@@ -298,9 +300,11 @@ def _stage_execution(
             STATUS_FAILED,
             None,
             _parse_ts(ts),
-            f"Stage '{stage.label}' reported an error at {ts}. "
-            f"First error line: {first_line}. "
-            "Open Technical Details → Recent Logs to view the full traceback.",
+            (
+                f"Stage '{stage.label}' reported an error at {ts}. "
+                f"First error line: {first_line}. "
+                "Open Technical Details → Recent Logs to view the full traceback."
+            ),
         )
 
     if completion:
@@ -322,10 +326,12 @@ def _stage_execution(
             STATUS_RUNNING,
             None,
             last_activity,
-            f"Stage '{stage.label}' started but has not emitted a completion event. "
-            f"Last log entry at {ts_str}. "
-            "If the process is no longer running, the stage did not complete successfully. "
-            "Check Technical Details → Recent Logs for the last known activity.",
+            (
+                f"Stage '{stage.label}' started but has not emitted a completion event. "
+                f"Last log entry at {ts_str}. "
+                "If the process is no longer running, the stage did not complete successfully. "
+                "Check Technical Details → Recent Logs for the last known activity."
+            ),
         )
 
     ts_str = stage_events[-1].timestamp if stage_events else None
@@ -338,9 +344,11 @@ def _stage_execution(
         STATUS_UNKNOWN,
         None,
         last_activity,
-        f"Stage '{stage.label}' has log activity (last: {ts_str}) but no completion "
-        f"or error event was detected.{stale_qualifier} "
-        "The stage outcome cannot be reliably determined from the available evidence.",
+        (
+            f"Stage '{stage.label}' has log activity (last: {ts_str}) but no completion "
+            f"or error event was detected.{stale_qualifier} "
+            "The stage outcome cannot be reliably determined from the available evidence."
+        ),
     )
 
 
@@ -399,7 +407,11 @@ def _extract_execution_id(value: str | None) -> str | None:
 def _build_recent_runs(events: list[log_reader.LogEvent]) -> list[RunEvent]:
     runs: list[RunEvent] = []
     for event in events:
-        if event.logger_name not in {"elt_pipeline", "__main__", "elt_lakehouse.elt_pipeline"}:
+        if event.logger_name not in {
+            "elt_pipeline",
+            "__main__",
+            "elt_lakehouse.elt_pipeline",
+        }:
             continue
         msg = event.message.lower()
         execution_id = _extract_execution_id(event.message)
@@ -413,9 +425,11 @@ def _build_recent_runs(events: list[log_reader.LogEvent]) -> list[RunEvent]:
             runs.append(
                 RunEvent(event.timestamp, STATUS_SUCCESS, event.message, execution_id)
             )
-        elif event.logger_name in {"elt_pipeline", "__main__", "elt_lakehouse.elt_pipeline"} and (
-            "pipeline failed with a critical error" in msg
-        ):
+        elif event.logger_name in {
+            "elt_pipeline",
+            "__main__",
+            "elt_lakehouse.elt_pipeline",
+        } and ("pipeline failed with a critical error" in msg):
             runs.append(
                 RunEvent(
                     event.timestamp,

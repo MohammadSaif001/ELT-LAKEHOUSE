@@ -5,15 +5,16 @@
 A batch ELT pipeline that generates synthetic e-commerce data (Olist schema),
 lands it in a **Bronze → Silver → Gold** Delta Lake, models the Gold layer as a
 star schema with dbt, publishes it to PostgreSQL, and shows pipeline health in a
-read-only dashboard.
+read-only dashboard with optional email reports.
 
 **Highlights**
 
-- **Parallel data generation.** Process-based chunked generators use the spare CPU cores and stream to Parquet, so memory stays bounded.
+- **Parallel data generation.** Process-based, chunked generators stream Parquet using configurable worker processes to keep memory bounded.
 - **Contract-driven Silver.** JSON schema contracts drive casting and validation. Invalid rows and referential-integrity failures go to quarantine tables instead of being dropped.
-- **dbt Gold star schema.** Four facts and five dimensions with documented grains and keys, tested with dbt relationship, uniqueness and reconciliation tests.
-- **Gold to PostgreSQL.** A separate, retryable serving stage with row-count verification.
-- **Pipeline dashboard.** FastAPI view of run status, data quality, storage health and logs.
+- **dbt Gold star schema.** Four facts and five dimensions with documented grains and keys, tested with dbt relationship, uniqueness, and reconciliation tests.
+- **Gold to PostgreSQL.** A separate publish stage writes configured Gold tables over JDBC and verifies row counts.
+- **Execution tracking and reports.** The orchestrator binds run, batch, and stage-execution IDs, appends lifecycle events, and can send text/HTML email reports.
+- **Pipeline dashboard.** A read-only FastAPI view of run status, data quality, storage health, dbt results, and logs.
 
 ## Project status
 
@@ -23,33 +24,38 @@ read-only dashboard.
 | Bronze layer | Implemented | Spark ingestion of the generated datasets into Delta tables |
 | Silver layer | Implemented | Contract-based casting, validation, referential-integrity checks, quarantine tables |
 | Data quality | Implemented | Null, duplicate, freshness, schema, business-rule and referential-integrity checks |
-| Gold layer (dbt) | Implemented | 5 dimensions and 4 facts under `dbt_gold/`, run by `--gold-runner` |
-| PostgreSQL serving | Implemented | `--serve-gold`; unit-tested, needs a running PostgreSQL (see [Serving Gold to PostgreSQL](#serving-gold-to-postgresql)) |
-| Monitoring dashboard | Implemented | Read-only FastAPI dashboard for status, data quality, storage health and logs |
-| Execution tracking | Scaffolded | SQLAlchemy/psycopg dependencies and a reserved tracking package; not connected to orchestration yet |
-| Idempotent and resumable runs | Planned | See the [roadmap](#roadmap) |
-| Incremental processing (CDC, merge, watermarks) | Planned | Module files exist as placeholders only |
-| Kafka streaming ingestion | Planned | Module files exist as placeholders only; see [ADR 002](docs/adr/002_why_kafka.md) |
+| Gold layer (dbt) | Implemented | 5 dimensions and 4 facts under `dbt_gold/`, run with `--gold` |
+| PostgreSQL serving | Implemented | `--publish`; needs PostgreSQL setup and credentials (see [Serving Gold to PostgreSQL](#serving-gold-to-postgresql)) |
+| Monitoring dashboard | Implemented | Read-only FastAPI dashboard; summaries are currently derived from logs |
+| Email reporting | Implemented | Optional multipart text/HTML report via Gmail SMTP and `--send-report` |
+| Execution tracking | In progress | Run/batch/stage IDs and lifecycle events are wired into orchestration; dashboard/report migration from log parsing remains |
+| Batch-scoped replay | Partial | `--batch-id`, batch-stamped Bronze data, Silver key-based merges, and quarantine replacement |
+| Automatic resume and run locking | Planned | Failed-stage resume and protection against overlapping runs are not implemented |
+| Incremental processing (CDC, watermarks) | Planned | Incremental modules are not wired into the batch pipeline |
+| Kafka streaming ingestion | Planned | See [ADR 002](docs/adr/002_why_kafka.md) |
 | Airflow orchestration | Planned | Placeholder files under `airflow/` |
-| Prometheus and Grafana | Planned | Empty configuration files under `monitoring/` |
+| Prometheus and Grafana | Planned | Placeholder configuration under `monitoring/` |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     CFG["config/*.yaml<br/>contracts/*.json"] -.-> GEN
-    GEN["Generators<br/>pools + datasets"] --> GENP[("storage/generated<br/>Parquet")]
-    GENP --> BRZ[("Bronze<br/>Delta")]
+    GEN["Generators<br/>pools + datasets"] --> GENP[("storage/generated/<batch_id><br/>Parquet + manifest")]
+    GENP --> BRZ[("Bronze<br/>Delta + batch metadata")]
     BRZ --> SLV[("Silver<br/>Delta + quarantine")]
     SLV --> GLD[("Gold<br/>dbt star schema, Delta")]
     GLD --> PG[("PostgreSQL<br/>schema gold")]
     PG --> BI["Analysts / BI tools"]
     LOGS["logs/application.log"] -.-> DASH["Pipeline dashboard<br/>FastAPI"]
+    LOGS -.-> REPORT["Email report<br/>text + HTML"]
 ```
 
-Every stage is a separate command, so you can rerun one stage without repeating
-the earlier ones. The dashboard only reads the logs and storage folders; it
-never starts jobs or writes data.
+The CLI can run the complete pipeline or an individual action. Generated data
+is grouped under `storage/generated/<batch_id>/`; each batch includes an
+`_manifest.json` with table filenames and row counts. Bronze records carry the
+active batch/run IDs, and Silver merges validated records by entity keys.
+Batch-scoped reruns are supported; automatic failed-stage resume is not.
 
 ### Datasets
 
@@ -84,7 +90,7 @@ multiplies revenue.
 - Python 3.11 to 3.14 (the versions tested by CI)
 - Java 17 for Spark
 - [`uv`](https://docs.astral.sh/uv/) for environments and dependencies
-- PostgreSQL, for schema setup and `--serve-gold`
+- PostgreSQL, for `--init-db` and the `--publish` action (or `--all`)
 
 Dependencies are declared in [`pyproject.toml`](pyproject.toml) and locked in
 [`uv.lock`](uv.lock).
@@ -102,60 +108,57 @@ build the profiling metadata, set up the
 [Kaggle API credentials](https://www.kaggle.com/docs/api), then run:
 
 ```bash
-uv run elt --setup
+uv run elt --init-data
 ```
 
 The setup step reuses a complete local dataset. Raw CSV files and generated
 profiles are local artifacts and are excluded from Git.
 
-### Run the stages
+### CLI commands
 
 | Command | What it does | Output |
 | --- | --- | --- |
-| `--setup` | Downloads the source dataset and builds profiling metadata | `data/raw/`, `data/profiling/` |
-| `--build-pool` | Generates the customer, product and seller pools | `metadata/pools/` |
-| `--build-dataset` | Generates orders, items, payments, reviews, geolocation | `storage/generated/` |
-| `--bronze-runner` | Ingests the generated data | `storage/bronze/` |
-| `--silver-runner` | Casts, validates and cleans; quarantines bad rows | `storage/silver/` |
-| `--gold-runner` | Builds the dbt Gold models | `storage/gold/` |
-| `--postgres-setup` | Creates or updates PostgreSQL roles, schema, tables, and indexes | PostgreSQL schema `gold` |
-| `--serve-gold` | Publishes Gold to PostgreSQL | PostgreSQL schema `gold` |
-| `--run-pipeline` | Pools, dataset generation, Bronze, Silver and Gold in order | all of the above except setup and serving |
-| `--launch-dashboard` | Starts the dashboard at <http://127.0.0.1:5000> | |
-| `--run-tests` | Runs the test suite | |
-| `--send-report` | Emails the pipeline report (needs `EMAIL_ADDRESS`, `EMAIL_PASSWORD`, `RECIPIENT_EMAIL`) | |
+| `uv run elt --init-data` | Downloads the source dataset and builds profiling metadata | `data/raw/`, `data/profiling/` |
+| `uv run elt --init-db` | Creates or updates PostgreSQL roles, schema, tables, and indexes | PostgreSQL schema `gold` |
+| `uv run elt --all` | Runs `pool → dataset → bronze → silver → gold → publish` | All layers and PostgreSQL `gold` |
+| `uv run elt --build-pool` | Generates customer, product, and seller pools | `metadata/pools/` |
+| `uv run elt --build-dataset` | Generates related Parquet datasets | `storage/generated/<batch_id>/` |
+| `uv run elt --bronze` | Ingests the selected batch into Bronze Delta | `storage/bronze/` |
+| `uv run elt --silver` | Validates and merges batch records; quarantines invalid rows | `storage/silver/` |
+| `uv run elt --gold` | Builds and tests the dbt Gold models | `storage/gold/` |
+| `uv run elt --publish` | Publishes Gold tables to PostgreSQL | PostgreSQL schema `gold` |
+| `uv run elt --dashboard` | Starts the dashboard at <http://127.0.0.1:5000> | |
+| `uv run elt --test` | Runs the pytest suite | |
 
-Run one action at a time with `uv run elt <flag>`. The action
-flags are mutually exclusive. For example, a full run followed by publishing:
+#### `elt` options
+
+| Option | Purpose |
+| --- | --- |
+| `--run-id <id>` | Use an external run ID; otherwise one is generated |
+| `--batch-id <id>` | Select or replay a batch for a supported data action |
+| `--send-report` | Email a pipeline summary after the selected action |
+
+The action flags are mutually exclusive. For example, prepare local source data,
+initialize PostgreSQL, then execute the full pipeline with an email summary:
 
 ```bash
-uv run elt --run-pipeline
-uv run elt --serve-gold
+uv run elt --init-data
+uv run elt --init-db
+uv run elt --all --send-report
 ```
 
-`--run-pipeline` needs Kaggle credentials only when the complete raw dataset is
-not already present locally.
+`--init-data` needs Kaggle credentials only when the complete raw dataset is
+not already present locally. `--all` does not download source data and includes
+PostgreSQL publishing, so profiling inputs and database credentials must be
+available first. To run only through Gold without PostgreSQL, use the individual
+stage actions through `--gold`.
 
-### Data volume
+### Default data volume
 
 The default configuration creates pools of 1,000,000 customers, 100,000 products
 and 200,000 sellers, and a dataset of 800,000 orders. Lower these values in
 [`config/generator_config.yaml`](config/generator_config.yaml) when developing
 on a small machine.
-
-Reference run (800,000 orders, 16 logical cores, 14 GiB RAM,
-measured **before** parallel generation was added):
-
-| Stage | Seconds |
-| --- | --- |
-| Pools | 59 |
-| Datasets | 135 |
-| Bronze | 35 |
-| Silver | 75 |
-| Gold (dbt) | 114 |
-| **Total** | **about 418** |
-
-Unplugged, the same run took about 1.7x longer because the CPU was throttled.
 
 ## Configuration
 
@@ -169,7 +172,7 @@ Unplugged, the same run took about 1.7x longer because the CPU was throttled.
 
 ### Serving Gold to PostgreSQL
 
-`--serve-gold` reads the Gold Delta tables with Spark and writes them to
+`--publish` reads the Gold Delta tables with Spark and writes them to
 PostgreSQL over JDBC. Gold is not rebuilt, so a failed publish can be retried on
 its own. After each table it compares the Delta and PostgreSQL row counts.
 
@@ -178,7 +181,7 @@ its own. After each table it compares the Delta and PostgreSQL row counts.
    `create_indexes.sql` in one transaction:
 
    ```bash
-   uv run elt --postgres-setup
+   uv run elt --init-db
    ```
 
    The direct equivalent is
@@ -197,7 +200,7 @@ its own. After each table it compares the Delta and PostgreSQL row counts.
    The SQL files can also be applied manually by a database administrator.
 2. Set the `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`,
    and `POSTGRES_PASSWORD` variables used by the Spark JDBC serving stage.
-3. Run `uv run elt --serve-gold`.
+3. Run `uv run elt --publish`.
 
 Table names, the schema and JDBC settings are in
 [`config/postgress_config.yaml`](config/postgress_config.yaml). Missing tables
@@ -205,9 +208,29 @@ are created by Spark when `create_missing_tables` is `true`; those tables have n
 keys or indexes. Keep it `false` and run the SQL files for a production-style
 setup.
 
+### Email reporting
+
+Add `--send-report` to any action to email a multipart plain-text and HTML
+summary. The subject includes the report status. Reports are assembled from the
+latest activity in `logs/application.log`; the sender uses Gmail SMTP with
+STARTTLS.
+
+Set these variables in the environment or a local `.env` file:
+
+| Variable | Purpose |
+| --- | --- |
+| `EMAIL_ADDRESS` | Sender Gmail address |
+| `EMAIL_PASSWORD` | Gmail app password |
+| `RECIPIENT_EMAIL` | Report recipient |
+
+Do not commit `.env` files or email credentials. If the variables are missing,
+email delivery is skipped and a warning is logged.
+
 ### Logs
 
-Pipeline records go to `logs/application.log`. Dashboard records go to
+Pipeline records go to `logs/application.log`; run, batch and execution IDs are
+included in log context. Lifecycle events are appended to
+`metadata/pipeline_state/run_events.jsonl`. Dashboard records go to
 `logs/dashboard.log` and do not mix into the pipeline log. Rows that fail Silver
 referential-integrity checks are written to `storage/silver/quarantine/`.
 
@@ -235,7 +258,7 @@ src/elt_lakehouse/dashboard/
               Read-only FastAPI monitoring dashboard
 dbt_gold/     dbt Gold models, sources and tests
 docs/         Gold catalog, architecture, ADRs, runbooks
-src/          Generators, ingestion, Spark jobs, quality checks, serving
+src/          Generators, ingestion, Spark jobs, quality checks, serving, tracking
 tests/        Unit, data-quality and integration tests
 storage/      Generated data and Bronze, Silver and Gold output (local)
 airflow/      Placeholder DAG files (planned)
@@ -249,18 +272,26 @@ monitoring/   Placeholder Prometheus and Grafana files (planned)
 - [Architecture diagrams](docs/architecture/)
 - [Architecture decision records](docs/adr/): why Delta Lake, Kafka and dbt
 - [Runbook: pipeline failure](docs/runbooks/pipeline_failure.md)
-- [Execution tracking design guide](ELT-Execution-Tracking.md)
+- [Execution tracking implementation](src/elt_lakehouse/tracking/README.md)
+- [Execution tracking design guide](visual/ELT-Execution-Tracking.md)
 
 ## Roadmap
 
-1. **Idempotent and resumable batch runs.** A rerun with unchanged inputs does no new work, a failed run resumes at the failed stage, and overlapping runs are blocked.
-2. **Incremental processing.** Watermarks and Delta `MERGE` so new data is applied without a full refresh.
-3. **Kafka streaming ingestion.** Producer, consumer and a Kafka-to-Bronze job with replay and recovery ([runbook](docs/runbooks/kafka_recovery.md)).
-4. **Airflow orchestration** of the stages, plus **Prometheus and Grafana** monitoring.
-5. **Run IDs and structured events** in the logs, so the dashboard reads events instead of matching log text. The current tracking package is only scaffolding.
+1. **Event-driven dashboard and reporting.** Read structured `RUN_*` and
+   `STAGE_*` events directly instead of matching log messages.
+2. **Automatic recovery and concurrency control.** Skip completed work, resume
+   failed runs at the failed stage, and prevent overlapping runs. Current
+   batch-aware replay is not automatic stage resume.
+3. **Incremental processing.** Watermarks and Delta `MERGE` so new data is
+   applied without a full refresh.
+4. **Kafka streaming ingestion.** Producer, consumer, and a Kafka-to-Bronze job
+   with replay and recovery ([runbook](docs/runbooks/kafka_recovery.md)).
+5. **Airflow orchestration** of the stages, plus **Prometheus and Grafana**
+   monitoring.
 
 ## Known limitations
 
 - Local, single-machine execution only: Spark runs in local mode.
 - Generated data is synthetic and uses an Olist-style schema; it is not real customer data.
-- The dashboard matches log messages by text. Changing a log message can change what the dashboard shows until structured events are added.
+- The dashboard and email-report parser still derive run information from
+  `logs/application.log`; changing a log message can affect their summaries.

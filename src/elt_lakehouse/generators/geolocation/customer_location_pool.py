@@ -1,9 +1,9 @@
-from elt_lakehouse.generators.geolocation.customer_location_generator import (
-    generate_customer_location,
-)
 from elt_lakehouse.generators.base.pool_manager import (
     iter_pool_batches,
     save_pool_batches,
+)
+from elt_lakehouse.generators.geolocation.customer_location_generator import (
+    generate_customer_location,
 )
 from elt_lakehouse.spark.common.logger import get_logger
 

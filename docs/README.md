@@ -1,16 +1,23 @@
 # Project documentation
 
-This folder contains design and operational documentation that supplements the
-root [`README.md`](../README.md).
+This directory holds architecture, data-model, and operational documentation
+that complements the root [README](../README.md).
 
-## Sections
+## Browse the docs
 
-- `architecture/` — system and data-flow diagrams.
-- `adr/` — architecture decision records explaining major technology choices.
-- `lineage/` — source-to-target lineage documentation.
-- `plans/` — scoped implementation plans.
-- `runbooks/` — recovery and operational procedures.
-- `catalog.md` — Gold model grains, keys, and table descriptions.
+| Location | Contents |
+| --- | --- |
+| [`architecture/`](architecture/) | System and data-flow diagrams |
+| [`adr/`](adr/) | Decisions and rationale for major technology choices |
+| [`lineage/`](lineage/) | Source-to-target lineage |
+| [`plans/`](plans/) | Scoped design and implementation plans |
+| [`runbooks/`](runbooks/) | Operational and recovery procedures |
+| [`catalog.md`](catalog.md) | Gold model grains, keys, sources, and columns |
 
-Update the relevant ADR or runbook when a code change alters an operational
-dependency, recovery step, or data contract.
+The [execution-tracking design guide](../visual/ELT-Execution-Tracking.md)
+describes the proposed lifecycle and schema. The current local implementation
+is documented in
+[`src/elt_lakehouse/tracking/README.md`](../src/elt_lakehouse/tracking/README.md).
+
+Update the relevant architecture decision record or runbook when a code change
+alters a system dependency, operational procedure, or data contract.

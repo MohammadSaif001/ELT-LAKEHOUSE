@@ -1,15 +1,22 @@
-# Ingestion
+# Data ingestion
 
-This package moves source data into the Bronze layer and provides adapters for
-other ingestion paths.
+This package reads generated data and writes the Bronze Delta layer. It also
+contains bootstrap and Kafka adapters for alternate ingestion paths.
 
-- `bronze/` contains one ingestion function per configured entity. These
-  functions read generated Parquet and write Delta under `storage/bronze/`.
-- `core/` contains shared readers, writers, and the generic ingestor.
-- `bootstrap/` contains one-time loading helpers for source datasets.
-- `kafka/` contains the planned Kafka producer, consumer, and topic helpers.
-- `metadata/` contains ingestion metadata helpers.
+| Module | Responsibility |
+| --- | --- |
+| `bronze/` | Entity-specific ingestion from batch Parquet to Bronze Delta |
+| `core/` | Shared readers, Delta/PostgreSQL writers, and generic ingestion |
+| `bootstrap/` | One-time source-data loading helpers |
+| `kafka/` | Kafka producer/consumer and topic helpers; streaming is not wired into the main pipeline |
+| `metadata/` | Ingestion metadata package |
 
-Bronze ingestion is orchestrated by
-`src/elt_lakehouse/spark/jobs/bronze_job.py`. Entity paths and enabled stages
-are defined in [`metadata/entities.yaml`](../../../metadata/entities.yaml).
+## Run Bronze ingestion
+
+From the repository root, use `--bronze` to ingest one batch or `--all` to run
+the full pipeline. Select a generated batch with `--batch-id <id>`. Input files
+are read from `storage/generated/<batch_id>/` and written to
+`storage/bronze/` with batch/run metadata.
+
+Entity registrations, contracts, paths, and enabled stages are defined in
+[`metadata/entities.yaml`](../../../metadata/entities.yaml).

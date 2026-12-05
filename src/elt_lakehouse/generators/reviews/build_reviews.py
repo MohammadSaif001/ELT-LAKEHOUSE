@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pyarrow as pa
@@ -57,7 +57,7 @@ def build_reviews(output_dir: str) -> None:
 
     orders_file: str = "generated_orders_data.parquet"
     output_file: str = "generated_reviews_data.parquet"
-    started_at: datetime = datetime.now(timezone.utc)
+    started_at: datetime = datetime.now(UTC)
 
     try:
         orders_path = Path(output_dir) / orders_file
@@ -81,9 +81,7 @@ def build_reviews(output_dir: str) -> None:
             counts["delivered"],
         )
 
-        duration_seconds: float = (
-            datetime.now(timezone.utc) - started_at
-        ).total_seconds()
+        duration_seconds: float = (datetime.now(UTC) - started_at).total_seconds()
         logger.info(
             "Review dataset generated successfully: records=%d, path=%s/%s, duration_s=%.2f",
             review_count,

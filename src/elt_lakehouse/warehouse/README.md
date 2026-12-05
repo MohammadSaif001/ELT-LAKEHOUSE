@@ -1,24 +1,31 @@
-# Warehouse and serving support
+# Warehouse and PostgreSQL support
 
-This package contains PostgreSQL-facing helpers and DDL for serving the Gold
-layer.
+This package holds PostgreSQL DDL, database setup helpers, and reusable
+warehouse loaders used by Gold publishing.
 
-- `postgres/` contains the setup, table, and index SQL files for the `gold`
-  schema, plus `configure.py` for applying them in one transaction.
-- `loaders/` contains reusable loader functions and legacy warehouse loading
-  paths.
+## Package contents
 
-The database setup command is:
+| Path | Purpose |
+| --- | --- |
+| `postgres/setup.sql` | Roles and schema setup |
+| `postgres/create_tables.sql` | Gold table definitions |
+| `postgres/create_indexes.sql` | Gold indexes |
+| `postgres/configure.py` | Applies setup, table, and index SQL in one transaction |
+| `loaders/` | Reusable and legacy warehouse-loading functions |
+
+## Initialize the database
+
+Run from the repository root with administrator credentials configured:
 
 ```bash
-uv run elt --postgres-setup
+uv run elt --init-db
 ```
 
-The direct configurator command is
-`uv run python -m elt_lakehouse.warehouse.postgres.configure`. Both use an
-administrator connection and are safe to rerun when the roles and schema
-already exist. The current serving flow is implemented in
-`src/elt_lakehouse/serving/postgres_writer.py`: Spark reads Gold Delta and
-writes the configured PostgreSQL tables over JDBC, then verifies row counts.
-The SQL files create the database objects; `--serve-gold` only publishes data
-and does not create or alter the database schema.
+The equivalent module command is
+`uv run python -m elt_lakehouse.warehouse.postgres.configure`. Setup is
+designed to be rerunnable. `--publish` is separate: Spark reads Gold Delta and
+writes data over JDBC, then verifies row counts; it does not create or alter
+the database schema.
+
+See the root [README](../../../README.md#serving-gold-to-postgresql) for the
+connection variables and publish procedure.

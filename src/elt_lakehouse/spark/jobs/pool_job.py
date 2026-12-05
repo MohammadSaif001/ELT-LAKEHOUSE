@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from elt_lakehouse.generators.customers.customer_pool import build_customers_pool
 from elt_lakehouse.generators.geolocation.customer_location_pool import (
@@ -21,7 +21,7 @@ logger = get_logger(__name__)
 
 @monitor_memory
 def run_pool_job() -> None:
-    start_time: datetime = datetime.now(timezone.utc)
+    start_time: datetime = datetime.now(UTC)
     POOLS_DIR.mkdir(parents=True, exist_ok=True)
     logger.info("Starting pool generation...")
     generators: list[tuple[str, Callable]] = [
@@ -35,7 +35,7 @@ def run_pool_job() -> None:
         for pool_name, build_function in generators:
             logger.info("Generating pool: %s", pool_name)
             build_function()
-        elapsed: float = (datetime.now(timezone.utc) - start_time).total_seconds()
+        elapsed: float = (datetime.now(UTC) - start_time).total_seconds()
         logger.info(
             "Pool generation completed successfully in duration_s=%.2f",
             elapsed,
