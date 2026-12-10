@@ -5,7 +5,7 @@ from email.mime.text import MIMEText
 
 from dotenv import load_dotenv
 
-from elt_lakehouse.report_sender.report_render import _format_html_report, format_report
+from elt_lakehouse.report_sender.report_render import format_html_report
 from elt_lakehouse.spark.common.logger import get_logger
 
 logger = get_logger(__name__)
@@ -24,7 +24,9 @@ def email_configured() -> bool:
     return all([EMAIL_ADDRESS, EMAIL_PASSWORD, RECIPIENT_EMAIL])
 
 
-def send_email(body: str) -> bool:
+def send_email(
+    text_body: str, html_body: str, subject: str = "ELT Pipeline Report"
+) -> bool:
     if not email_configured():
         logger.warning("Email reporting skipped: SMTP credentials are not configured.")
         return False
@@ -32,12 +34,10 @@ def send_email(body: str) -> bool:
         msg = MIMEMultipart("alternative")
         msg["From"] = EMAIL_ADDRESS
         msg["To"] = RECIPIENT_EMAIL
-        msg["Subject"] = "ELT Pipeline Report"
+        msg["Subject"] = subject
         msg["Reply-To"] = EMAIL_ADDRESS
 
-        html_body = _format_html_report(body)
-
-        msg.attach(MIMEText(body, "plain", "utf-8"))
+        msg.attach(MIMEText(text_body, "plain", "utf-8"))
         msg.attach(MIMEText(html_body, "html", "utf-8"))
 
         with smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=20) as server:

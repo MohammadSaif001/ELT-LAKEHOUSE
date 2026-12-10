@@ -1,18 +1,32 @@
 # Data contracts
 
-The JSON files in this folder define the expected input shape for each Olist
-dataset. Bronze and Silver jobs use them for schema resolution, type casting,
-required-field checks, and contract validation.
+The JSON schemas in this directory define the expected fields and types for the
+eight Olist-style datasets. Bronze and Silver use them when resolving schemas,
+casting values, and validating required fields.
 
-`schema_utils.py` provides shared loading and validation helpers. Contract names
-are referenced by [`metadata/entities.yaml`](../metadata/entities.yaml), so
-renaming a contract requires updating that manifest.
+| Dataset | Contract |
+| --- | --- |
+| Customers | `customer_schema.json` |
+| Geolocation | `geolocation_schema.json` |
+| Order items | `order_item_schema.json` |
+| Orders | `order_schema.json` |
+| Payments | `payment_schema.json` |
+| Products | `products_schema.json` |
+| Reviews | `review_schema.json` |
+| Sellers | `seller_schema.json` |
 
-## Editing rules
+Shared contract loading and validation helpers are in
+[`schema_utils.py`](../src/elt_lakehouse/contracts/schema_utils.py). Contract
+filenames are referenced by [`metadata/entities.yaml`](../metadata/entities.yaml).
 
-- Keep entity names aligned with the IDs in `metadata/entities.yaml`.
-- Treat field names and types as pipeline interfaces; update the readers and
-  tests when changing them.
-- Use the contract for structure and nullability, not for stage paths or job
-  handler configuration.
-- Run the data-quality and contract-focused tests after changes.
+## Updating a contract
+
+- Keep entity IDs aligned with the metadata manifest.
+- Treat field names, types, and nullability as pipeline interfaces. Update
+  consumers and tests when changing them.
+- Keep stage paths and handler configuration in metadata, not in the schemas.
+- Run the focused data-quality tests after changes:
+
+  ```bash
+  uv run pytest tests/data_quality
+  ```

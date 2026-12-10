@@ -1,18 +1,19 @@
 # Dataset profiling
 
-The profiling modules inspect the downloaded Olist source data and write
-summary JSON artifacts used to configure and understand synthetic data
-generation.
+Profiling reads the downloaded Olist source data and writes summary JSON files
+used to configure synthetic data generation. `common.py` provides shared input
+loading and profile persistence; entity modules profile customers, locations,
+sellers, products, orders, order items, payments, and reviews.
 
-`common.py` provides shared file loading and profile persistence. The entity
-modules generate profiles for customers, locations, sellers, products, orders,
-order items, payments, and reviews.
+## Generate profiles
 
-Profiling is run by the setup action:
+The `--init-data` action downloads the source dataset when needed and builds
+the profiles:
 
 ```bash
-uv run elt --setup
+uv run elt --init-data
 ```
 
-Profiles are local generated artifacts. If source data or profile schemas
-change, regenerate them before building pools and datasets.
+Raw input and profile files are local generated artifacts. Regenerate profiles
+after changing the source data or profile logic, before rebuilding pools and
+datasets.

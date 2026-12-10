@@ -22,6 +22,7 @@ dependencies = [
     "pyvis>=0.3.2",
     "sqlalchemy>=2.0.57",
     "psycopg[binary]>=3.3.9",
+    "ruff>=0.17.6",
 ]
 
 [project.scripts]
@@ -35,7 +36,10 @@ where = ["src"]
 include = ["elt_lakehouse*"]
 
 [dependency-groups]
-dev = ["pytest>=8.0"]
+dev = [
+    "pglast>=8.9",
+    "pytest>=8.0",
+]
 
 [tool.setuptools.package-data]
 elt_lakehouse = ["**/*.yaml", "**/*.json", "**/*.sql", "**/*.html", "**/*.css", "**/*.js"]

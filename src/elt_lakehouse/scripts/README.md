@@ -1,16 +1,15 @@
 # Utility scripts
 
-Scripts in this folder are small command-line entry points for operations that
-are also exposed by the main pipeline.
+This package contains thin compatibility entry points for operations already
+available through the `elt` CLI.
 
-`run_gold_dbt.py` is a compatibility entry point for the Gold build. It adds
-the repository root to `sys.path`, imports
-`elt_lakehouse.spark.jobs.gold_job.main`, and delegates to that job:
+## Gold dbt compatibility command
+
+`run_gold_dbt.py` delegates to `elt_lakehouse.spark.jobs.gold_job.main`:
 
 ```bash
 uv run python -m elt_lakehouse.scripts.run_gold_dbt
 ```
 
-Prefer `uv run elt --gold-runner` when using the main
-orchestration interface. Keep scripts thin; stage logic belongs under
-`src/elt_lakehouse/`.
+For normal orchestration, prefer `uv run elt --gold`. Keep reusable stage logic
+in its owning package rather than adding it to a script.

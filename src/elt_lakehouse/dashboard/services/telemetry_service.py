@@ -15,6 +15,7 @@ event and closes at the next start (or the end of the log). Inside a window:
 
 from __future__ import annotations
 
+import itertools
 import re
 import statistics
 from collections import Counter, OrderedDict
@@ -266,7 +267,7 @@ def build_telemetry(
     duration_stats_label = {k: _fmt_dur(v) for k, v in duration_stats.items()}
 
     gaps = {}
-    for a, b in zip(runs, runs[1:]):
+    for a, b in itertools.pairwise(runs):
         if a.started and b.started:
             gaps[b.index] = round((b.started - a.started).total_seconds() / 3600, 2)
 

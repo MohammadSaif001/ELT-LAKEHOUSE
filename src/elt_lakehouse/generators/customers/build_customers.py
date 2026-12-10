@@ -1,5 +1,5 @@
 import shutil
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pyarrow.parquet as pq
@@ -19,7 +19,7 @@ def build_customers(output_dir: str) -> None:
     """Load the customer pool and save it as a generated dataset."""
     pool_name = "customer_pool.parquet"
     output_name = "generated_customers_data.parquet"
-    started_at: datetime = datetime.now(timezone.utc)
+    started_at: datetime = datetime.now(UTC)
     try:
         pool_path = POOLS_DIR / pool_name
         dest_path = Path(output_dir) / output_name
@@ -33,9 +33,7 @@ def build_customers(output_dir: str) -> None:
             record_count = len(customers)
             save_generated_data(customers, output_name, output_dir)
 
-        duration_seconds: float = (
-            datetime.now(timezone.utc) - started_at
-        ).total_seconds()
+        duration_seconds: float = (datetime.now(UTC) - started_at).total_seconds()
         logger.info(
             "Customer dataset generated successfully: records=%d, path=%s/%s, duration_s=%.2f",
             record_count,

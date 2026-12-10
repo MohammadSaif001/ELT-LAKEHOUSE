@@ -1,5 +1,5 @@
 import shutil
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pyarrow.parquet as pq
@@ -20,7 +20,7 @@ def build_sellers(output_dir: str) -> None:
     """Load the seller pool and save it as a generated dataset."""
     pool_file = "seller_pool.parquet"
     output_file = "generated_sellers_data.parquet"
-    started_at = datetime.now(timezone.utc)
+    started_at = datetime.now(UTC)
 
     try:
         pool_path = POOLS_DIR / pool_file
@@ -35,7 +35,7 @@ def build_sellers(output_dir: str) -> None:
             record_count = len(sellers)
             save_generated_data(sellers, output_file, output_dir)
 
-        duration_seconds = (datetime.now(timezone.utc) - started_at).total_seconds()
+        duration_seconds = (datetime.now(UTC) - started_at).total_seconds()
         logger.info(
             "Seller dataset generated successfully: records=%d, path=%s/%s, duration_s=%.2f",
             record_count,

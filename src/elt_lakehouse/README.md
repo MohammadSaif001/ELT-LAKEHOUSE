@@ -1,20 +1,27 @@
 # ELT Lakehouse Python package
 
-This package contains the reusable implementation behind the `elt` CLI.
-The package entry point selects an action; modules here implement generation, ingestion,
-Spark transformations, quality checks, serving, and shared utilities.
+This package implements the `elt` command-line application and the reusable
+logic behind its pipeline stages. The entry point is
+[`elt_pipeline.py`](elt_pipeline.py); it dispatches the selected action, assigns
+run/stage IDs, binds batch context, and emits lifecycle events.
 
-## Main areas
+## Package map
 
-- `generators/` — creates pools and synthetic Parquet datasets.
-- `ingestion/` — reads source files and writes Bronze Delta data; Kafka and
-  bootstrap paths are separate adapters.
-- `spark/` — Spark sessions, jobs, Silver transformations, quality checks, and
-  the Gold dbt runner.
-- `serving/` — publishes completed Gold Delta tables to PostgreSQL.
-- `warehouse/` — reusable loaders and PostgreSQL DDL for the serving layer.
-- `tracking/` — reserved for run, batch, and execution metadata management.
+| Module | Responsibility |
+| --- | --- |
+| [`generators/`](generators/) | Build source-derived pools and synthetic Parquet datasets |
+| [`profiling/`](profiling/) | Profile the downloaded source data |
+| [`ingestion/`](ingestion/) | Read generated data and write Bronze Delta tables |
+| [`spark/`](spark/) | Spark sessions, Bronze/Silver/Gold jobs, and quality checks |
+| [`serving/`](serving/) | Publish Gold Delta tables to PostgreSQL |
+| [`warehouse/`](warehouse/) | PostgreSQL DDL, configuration, and loader utilities |
+| [`dashboard/`](dashboard/) | Read-only FastAPI monitoring application |
+| [`report_sender/`](report_sender/) | Parse pipeline logs, render reports, and send email |
+| [`tracking/`](tracking/) | Run/batch context, JSONL lifecycle events, IDs, and batch manifests |
 
-Shared paths and logging helpers live under `spark/common/`. Keep orchestration
-in `elt_pipeline.py` or job modules, and keep reusable stage logic inside this
-package.
+## Development notes
+
+Shared paths and logging helpers live under `spark/common/`. Keep command
+dispatch and stage ordering in `elt_pipeline.py`; put reusable stage behavior
+in the corresponding package. Tracking currently writes local JSONL events and
+does not provide automatic failed-stage recovery or database-backed metadata.

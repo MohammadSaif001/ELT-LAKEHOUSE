@@ -137,7 +137,7 @@ AnalysisException: cannot resolve 'seller_id' given input columns
 ### Cause A — Generated Parquet schema drift
 
 The Bronze ingestion scripts (`customers.py`, `orders.py`, etc.)
-have a hardcoded `INPUT_PATH` pointing to `storage/generated/*.parquet`.
+have a hardcoded `FILE_NAME` pointing to `storage/generated/*.parquet`.
 If the generator added/removed columns, the Bronze schema contract is broken.
 
 **Fix**:

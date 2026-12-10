@@ -1,5 +1,6 @@
 from functools import wraps
 
+from pyspark.sql import functions as F
 from pyspark.storagelevel import StorageLevel
 
 from elt_lakehouse.contracts.schema_utils import field_extract, load_contract
@@ -11,6 +12,7 @@ from elt_lakehouse.spark.quality.duplicate_checks import check_and_deduplicate
 from elt_lakehouse.spark.quality.null_checks import check_nulls
 from elt_lakehouse.spark.quality.schema_validation import check_validation
 from elt_lakehouse.spark.utils.type_casting import cast_using_contract
+from elt_lakehouse.tracking.context import get_context
 
 logger = get_logger(__name__)
 
@@ -48,12 +50,20 @@ def validation_data(delta_path: str, schema_name: str, entity: str, output_path:
             try:
                 df = read_delta(spark, delta_path)
 
+                # Filter increamentally to the active batch_id if Bronze is stamped
+                batch_id = get_context().get("batch_id")
+                if batch_id and batch_id != "-" and "_batch_id" in df.columns:
+                    df = df.where(F.col("_batch_id") == batch_id).persist(
+                        StorageLevel.MEMORY_AND_DISK
+                    )
+
+                audit_columns = [col for col in df.columns if col.startswith("_")]
+                if audit_columns:
+                    df = df.drop(*audit_columns).persist(StorageLevel.MEMORY_AND_DISK)
+
                 schema_file = get_schema_file(schema_name)
-
                 schema = load_contract(schema_file)
-
                 extract = field_extract(schema)
-
                 type_casted = cast_using_contract(df, extract).persist(
                     StorageLevel.MEMORY_AND_DISK
                 )
@@ -91,12 +101,14 @@ def validation_data(delta_path: str, schema_name: str, entity: str, output_path:
                     """
                 else:
                     no_duplicate_df = check_and_deduplicate(clean_df, entity=entity)
+
                 no_duplicate_df = no_duplicate_df.persist(StorageLevel.MEMORY_AND_DISK)
                 is_valid, errors = check_validation(no_duplicate_df, extract)
 
                 if not is_valid:
                     logger.error("Schema validation failed: %s", errors)
                     no_duplicate_df.unpersist()
+                    clean_df.unpersist()
                     raise ValueError(f"Schema validation failed: {errors}")
 
                 logger.info("Schema validation passed: schema=%s", schema_name)

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pyarrow as pa
@@ -56,7 +56,7 @@ def build_orders(output_dir: str) -> None:
     GEN_CONFIG = load_yaml("generator_config.yaml")["dataset_volume"]
     record_count: int = GEN_CONFIG["orders"]
     output_name: str = "generated_orders_data.parquet"
-    started_at: datetime = datetime.now(timezone.utc)
+    started_at: datetime = datetime.now(UTC)
 
     try:
         logger.info(
@@ -82,9 +82,7 @@ def build_orders(output_dir: str) -> None:
         )
         generated_count = write_tables(tables, output_path / output_name)
 
-        duration_seconds: float = (
-            datetime.now(timezone.utc) - started_at
-        ).total_seconds()
+        duration_seconds: float = (datetime.now(UTC) - started_at).total_seconds()
 
         logger.info(
             "Order dataset generated successfully: records=%d, path=%s/%s, duration_s=%.2f",
@@ -147,7 +145,7 @@ def build_order_items(output_dir: str) -> None:
 
     orders_file: str = "generated_orders_data.parquet"
     output_file: str = "generated_order_items_data.parquet"
-    started_at: datetime = datetime.now(timezone.utc)
+    started_at: datetime = datetime.now(UTC)
 
     try:
         orders_path = Path(output_dir) / orders_file
@@ -177,9 +175,7 @@ def build_order_items(output_dir: str) -> None:
         )
         item_count = write_tables(tables, Path(output_dir) / output_file)
 
-        duration_seconds: float = (
-            datetime.now(timezone.utc) - started_at
-        ).total_seconds()
+        duration_seconds: float = (datetime.now(UTC) - started_at).total_seconds()
         logger.info(
             "Order item dataset generated successfully: records=%d, path=%s/%s, duration_s=%.2f",
             item_count,

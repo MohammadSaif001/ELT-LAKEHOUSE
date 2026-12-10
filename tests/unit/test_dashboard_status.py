@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
 
@@ -343,7 +343,7 @@ def test_old_dbt_failures_are_not_attributed_to_a_newer_execution():
         latest_run_status=status_service.STATUS_RUNNING,
     )
     old_report = DbtRunSummary(
-        generated_at=(datetime.now(timezone.utc) - timedelta(hours=2)).isoformat(),
+        generated_at=(datetime.now(UTC) - timedelta(hours=2)).isoformat(),
         invocation_started_at=None,
         tests_total=1,
         tests_passed=0,

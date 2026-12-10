@@ -342,9 +342,7 @@ def _check_dbt_tests(
     generated_at = None
     if summary.generated_at:
         try:
-            generated_at = datetime.fromisoformat(
-                summary.generated_at.replace("Z", "+00:00")
-            )
+            generated_at = datetime.fromisoformat(summary.generated_at)
         except ValueError:
             generated_at = None
     latest_start = _parse_ts(overview.last_run_started)

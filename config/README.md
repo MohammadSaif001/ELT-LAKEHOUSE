@@ -1,28 +1,32 @@
 # Runtime configuration
 
-This folder contains YAML configuration consumed by the Python, Spark, dbt,
-dashboard, and serving layers. Configuration is loaded relative to the project
-root by `config_loader.py`; commands should therefore be run from the
-repository checkout or through the documented root-level entry points.
+This directory contains YAML settings for data generation, Spark, dbt, data
+quality, logging, and service integrations. The Python loader resolves paths
+from the project root through
+[`config_loader.py`](../src/elt_lakehouse/config/config_loader.py).
 
-## Files
+## Configuration files
 
-| File | Purpose |
-| --- | --- |
-| `generator_config.yaml` | Synthetic pool sizes, dataset sizes, workers, and seed settings |
-| `spark_config.yaml` | Spark application, local runtime, memory, and session settings |
-| `gold_dbt_config.yaml` | Gold dbt project, target, schemas, and Delta location |
-| `postgress_config.yaml` | Gold PostgreSQL serving schema, table order, and JDBC settings |
-| `dq_rules.yaml` | Data-quality rule configuration |
-| `logging_config.yaml` | Console and rotating file logging |
-| `kafka_config.yaml` | Planned Kafka producer/consumer settings |
-| `airflow_config.yaml` | Planned Airflow settings |
-| `minio_config.yaml` | Planned object-storage settings |
-| `config_loader.py` | YAML loading and project-root path handling |
+| File | Used by | Purpose |
+| --- | --- | --- |
+| [`generator_config.yaml`](generator_config.yaml) | Generators | Pool and dataset sizes, distributions, and worker settings |
+| [`spark_config.yaml`](spark_config.yaml) | Spark jobs | Local Spark application and session configuration |
+| [`gold_dbt_config.yaml`](gold_dbt_config.yaml) | Gold job | dbt project, target, schema, and Delta locations |
+| [`dq_rules.yaml`](dq_rules.yaml) | Quality checks | Data-quality rule settings |
+| [`logging_config.yaml`](logging_config.yaml) | Pipeline | Console and rotating-file logging |
+| [`postgress_config.yaml`](postgress_config.yaml) | Serving/setup | PostgreSQL schema, table order, and JDBC configuration |
+| `kafka_config.yaml` | Planned Kafka integration | Producer and consumer settings |
+| `airflow_config.yaml` | Planned orchestration | Airflow settings |
+| `minio_config.yaml` | Planned object storage | MinIO settings |
 
-Keep secrets out of YAML. PostgreSQL and email passwords are read from
-environment variables. PostgreSQL schema creation uses the administrator
-variables documented in the root README and
-`elt_lakehouse.warehouse.postgres.configure` module; Gold serving uses the
-`POSTGRES_HOST`, `POSTGRES_DB`, and related JDBC variables. Validate changes by
-running the focused tests before a full pipeline run.
+## Secrets and validation
+
+Do not store secrets in YAML. PostgreSQL credentials and email settings are
+provided through environment variables; local `.env` files must not be
+committed. PostgreSQL setup uses administrator credentials, while Gold
+publishing uses the JDBC connection variables documented in the root
+[README](../README.md).
+
+Validate configuration changes with the focused tests before running the full
+pipeline. Keep paths rooted at the project checkout and preserve the existing
+configuration key names unless the consuming code is updated at the same time.

@@ -34,40 +34,46 @@ class ColorFormatter(logging.Formatter):
 
 
 def _setup_logging() -> None:
-    """
-    ## Sets Up Logging Configuration
-    - Sets up logging configuration from a YAML file.
-    - This function is called once to configure the logging settings for the application.
-    - It reads the logging configuration from 'config/logging_config.yaml' and applies it using the logging.config.dictConfig method.
-    """
     global _CONFIG_LOADED
 
     if _CONFIG_LOADED:
         return
 
     config_path = PROJECT_ROOT / "config" / "logging_config.yaml"
-
     if not config_path.is_file():
         raise FileNotFoundError(f"Logging configuration file not found: {config_path}")
 
     with open(config_path, "r", encoding="utf-8") as file:
         config = yaml.safe_load(file)
 
-    for handler in config.get("handlers", {}).values():
-        if "filename" not in handler:
-            continue
+    # 1. Register TrackingIdFilter directly in the dictConfig
+    config.setdefault("filters", {})["tracking_ids"] = {
+        "()": "elt_lakehouse.tracking.context.TrackingIdFilter",
+    }
 
-        log_path = Path(handler["filename"])
+    # 2. Attach the filter to every handler and resolve file paths
+    for handler_cfg in config.get("handlers", {}).values():
+        filters = handler_cfg.setdefault("filters", [])
+        if "tracking_ids" not in filters:
+            filters.append("tracking_ids")
 
-        if not log_path.is_absolute():
-            log_path = PROJECT_ROOT / log_path
+        if "filename" in handler_cfg:
+            log_path = Path(handler_cfg["filename"])
+            if not log_path.is_absolute():
+                log_path = PROJECT_ROOT / log_path
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            handler_cfg["filename"] = str(log_path)
 
-        log_path.parent.mkdir(parents=True, exist_ok=True)
-
-        handler["filename"] = str(log_path)
+    # 3. Add run/batch/exec fields to every formatter in config
+    for fmt_cfg in config.get("formatters", {}).values():
+        key = "format" if "format" in fmt_cfg else "fmt" if "fmt" in fmt_cfg else None
+        if key and "%(run_id)s" not in fmt_cfg[key]:
+            fmt_cfg[key] = fmt_cfg[key].replace(
+                "%(message)s",
+                "run=%(run_id)s batch=%(batch_id)s exec=%(execution_id)s | %(message)s",
+            )
 
     logging.config.dictConfig(config)
-
     _CONFIG_LOADED = True
 
 

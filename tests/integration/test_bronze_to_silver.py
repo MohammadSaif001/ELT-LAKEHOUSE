@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from elt_lakehouse.ingestion.core.writer import write_delta
+from elt_lakehouse.ingestion.core.writer import write_delta, write_silver_merge
 from elt_lakehouse.spark.common.spark_session import create_spark_session
 from elt_lakehouse.spark.jobs import silver_job
 
@@ -195,14 +195,32 @@ def test_bronze_to_silver_writes_outputs_and_quarantines_invalid_relationships(
             str(bronze_paths[Path(input_path).name])
         )
 
-    def write_test_delta(df, output_path, mode="overwrite"):
+    def write_test_delta(df, output_path, mode="overwrite", spark=None):
         relative_path = Path(output_path).relative_to(silver_job.SILVER_DIR)
         destination = silver_dir / relative_path
-        write_delta(df, str(destination), mode=mode)
+        write_delta(df, str(destination), spark=spark)
         output_paths[str(relative_path)] = destination
 
-    monkeypatch.setattr(silver_job, "create_spark_session", lambda: spark)
+    def write_test_silver_merge(df, output_path, primary_keys, spark=None):
+        relative_path = Path(output_path).relative_to(silver_job.SILVER_DIR)
+        destination = silver_dir / relative_path
+        write_silver_merge(
+            df,
+            str(destination),
+            primary_keys,
+            spark=spark or df.sparkSession,
+        )
+        output_paths[str(relative_path)] = destination
+
+    def write_test_quarantine(spark, invalid_df, output_path, batch_id):
+        relative_path = Path(output_path).relative_to(silver_job.SILVER_DIR)
+        destination = silver_dir / relative_path
+        write_delta(invalid_df, str(destination), spark=spark)
+        output_paths[str(relative_path)] = destination
+
     monkeypatch.setattr(silver_job, "write_delta", write_test_delta)
+    monkeypatch.setattr(silver_job, "write_silver_merge", write_test_silver_merge)
+    monkeypatch.setattr(silver_job, "_write_quarantine_batch", write_test_quarantine)
     monkeypatch.setattr(
         "elt_lakehouse.spark.utils.validations.read_delta", read_test_delta
     )
@@ -211,7 +229,7 @@ def test_bronze_to_silver_writes_outputs_and_quarantines_invalid_relationships(
     )
 
     monkeypatch.setattr(spark, "stop", lambda: None)
-    silver_job.run_silver_processing()
+    silver_job.run_silver_processing(spark=spark)
 
     expected_output_counts = {
         "customers_silver": 1,

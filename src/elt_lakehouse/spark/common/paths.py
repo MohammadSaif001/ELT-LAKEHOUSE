@@ -27,7 +27,8 @@ CONFIG_DIR = PROJECT_ROOT / "config"
 # =============================
 # Generated
 # =============================
-GENERATED_DIR = PROJECT_ROOT / "storage" / "generated"
+STORAGE_DIR = PROJECT_ROOT / "storage"
+GENERATED_DIR = STORAGE_DIR / "generated"
 
 # ====================================
 # Delta Tables
@@ -40,7 +41,7 @@ GOLD_DIR = STORAGE_DIR / "gold"
 # =============================
 # Postgres Directories
 # =============================
-SRC_DIR = PROJECT_ROOT/"src"
+SRC_DIR = PROJECT_ROOT / "src"
 ELT_LAKEHOUSE_DIR = SRC_DIR / "elt_lakehouse"
 WAREHOUSE_DIR = ELT_LAKEHOUSE_DIR / "warehouse"
 POSTGRES_DIR = WAREHOUSE_DIR / "postgres"
@@ -54,3 +55,10 @@ CONFIG_DIR = PROJECT_ROOT / "config"
 # Contract Files
 # =====================================
 CONTRACTS_DIR = PROJECT_ROOT / "contracts"
+
+# =====================================
+# Metadata Files
+# =====================================
+METADATA_DIR = PROJECT_ROOT / "metadata"
+PIPELINE_STATUS_DIR = METADATA_DIR / "pipeline_state"
+PIPELINE_STATUS_FILE = PIPELINE_STATUS_DIR / "run_events.jsonl"
