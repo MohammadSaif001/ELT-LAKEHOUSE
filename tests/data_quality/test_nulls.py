@@ -1,11 +1,32 @@
 from elt_lakehouse.generators.base.data_loading import load_generated_data
+from elt_lakehouse.tracking.context import read_events
+
+
+def get_test_file(file: str) -> str:
+    events = read_events(stage="dataset", event_type="STAGE_SUCCEEDED")
+    if not isinstance(events, dict):
+        raise TypeError(f"Expected dict, got {type(events).__name__}")
+    batch_id = events.get("batch_id")
+    if not batch_id or batch_id == "-":
+        raise ValueError("No valid batch_id found in STAGE_SUCCEEDED events.")
+    return f"{batch_id}/{file}"
+
+
+ORDER_WITH_ID: str = get_test_file("generated_orders_data.parquet")
+REVIEW_WITH_ID: str = get_test_file("generated_reviews_data.parquet")
+ORDER_ITEMS_WITH_ID: str = get_test_file("generated_order_items_data.parquet")
+PAYMENTS_WITH_ID: str = get_test_file("generated_payments_data.parquet")
+CUSTOMER_WITH_ID: str = get_test_file("generated_customers_data.parquet")
+SELLER_WITH_ID: str = get_test_file("generated_sellers_data.parquet")
+PRODUCT_WITH_ID: str = get_test_file("generated_products_data.parquet")
+GEOLOCATION_WITH_ID: str = get_test_file("generated_geolocation_data.parquet")
 
 
 # =====================================
 # Test for Null Values in Orders Data
 # =====================================
 def test_orders_no_null():
-    orders = load_generated_data("generated_orders_data.json")
+    orders = load_generated_data(ORDER_WITH_ID)
 
     REQUIRED_COLUMNS: list[str] = [
         "order_id",
@@ -27,7 +48,7 @@ def test_orders_no_null():
 
 
 def test_customers_no_null():
-    customers = load_generated_data("generated_customers_data.json")
+    customers = load_generated_data(CUSTOMER_WITH_ID)
     REQUIRED_COLUMNS: list[str] = [
         "customer_id",
         "customer_unique_id",
@@ -48,7 +69,7 @@ def test_customers_no_null():
 
 
 def test_geolocations_no_null():
-    geolocations = load_generated_data("generated_geolocation_data.json")
+    geolocations = load_generated_data(GEOLOCATION_WITH_ID)
     REQUIRED_COLUMNS: list[str] = [
         "geolocation_zip_code_prefix",
         "geolocation_city",
@@ -68,7 +89,7 @@ def test_geolocations_no_null():
 
 
 def test_sellers_no_null():
-    sellers = load_generated_data("generated_sellers_data.json")
+    sellers = load_generated_data(SELLER_WITH_ID)
     REQUIRED_COLUMNS: list[str] = [
         "seller_id",
         "seller_zip_code_prefix",
@@ -89,7 +110,7 @@ def test_sellers_no_null():
 
 
 def test_products_no_null():
-    products = load_generated_data("generated_products_data.json")
+    products = load_generated_data(PRODUCT_WITH_ID)
     REQUIRED_COLUMNS: list[str] = ["product_id", "product_category_name"]
     for product in products:
         for column in REQUIRED_COLUMNS:
@@ -102,7 +123,7 @@ def test_products_no_null():
 # Test for NULL Values in Order Items data
 # =========================================
 def test_order_items_no_null():
-    order_items = load_generated_data("generated_order_items_data.json")
+    order_items = load_generated_data(ORDER_ITEMS_WITH_ID)
     REQUIRED_COLUMNS: list[str] = ["order_id", "product_id"]
     for item in order_items:
         for column in REQUIRED_COLUMNS:
@@ -115,7 +136,7 @@ def test_order_items_no_null():
 # Test for NULL Values in Payments data
 # =========================================
 def test_payments_no_null():
-    payments = load_generated_data("generated_payments_data.json")
+    payments = load_generated_data(PAYMENTS_WITH_ID)
 
     REQUIRED_COLUMNS: list[str] = [
         "order_id",
@@ -135,7 +156,7 @@ def test_payments_no_null():
 # Test for NULL Values in Reviews data
 # =========================================
 def test_reviews_no_null() -> None:
-    reviews = load_generated_data("generated_reviews_data.json")
+    reviews = load_generated_data(REVIEW_WITH_ID)
     REQUIRED_COLUMNS: list[str] = ["review_id", "review_score", "order_id"]
 
     for review in reviews:

@@ -17,10 +17,10 @@ class GeneratedDataLoader:
         self, file_name: str, base_dir: str | Path = GENERATED_DIR
     ) -> list[dict]:
         """Loads generated data from a generated-data directory, supporting Parquet and JSON."""
-        dir_path = Path(base_dir)
-        name_no_ext = Path(file_name).stem
-
-        parquet_path = dir_path / f"{name_no_ext}.parquet"
+        dir_path = Path(base_dir)\
+            
+        parquet_path = dir_path/ file_name
+        
         if parquet_path.exists():
             table = pq.read_table(parquet_path)
             logger.info(

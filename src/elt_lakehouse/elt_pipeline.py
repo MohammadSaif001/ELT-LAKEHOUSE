@@ -15,23 +15,18 @@ logger = get_logger(__name__)
 
 DASHBOARD_HOST: str = "127.0.0.1"
 DASHBOARD_PORT: str = "5000"
-
-
 ACTIONS: list[tuple[str, str]] = [
-    ("setup", "Download the source dataset and build its profiling metadata."),
-    ("build_pool", "Run only the build_pool step."),
-    ("build_dataset", "Run only the build_dataset step."),
-    ("bronze_runner", "Run only the Bronze ingestion step."),
-    ("silver_runner", "Run only the Silver processing step."),
-    ("gold_runner", "Run only the Gold step."),
-    (
-        "serve_gold",
-        "Publish Gold Delta tables to PostgreSQL (needs POSTGRES_* env vars).",
-    ),
-    ("postgres_setup", "Create PostgreSQL schema, tables and indexes (run once)."),
-    ("run_pipeline", "Run the entire ELT pipeline."),
-    ("launch_dashboard", "Launch the dashboard."),
-    ("run_tests", "Run the test suite."),
+    ("init_data", "Download the source dataset and build profiling metadata."),
+    ("init_db", "Initialize PostgreSQL schema, tables, and indexes (run once)."),
+    ("build_pool", "Run only the pool generation stage."),
+    ("build_dataset", "Run only the dataset build stage."),
+    ("bronze", "Run only the Bronze ingestion stage."),
+    ("silver", "Run only the Silver processing stage."),
+    ("gold", "Run only the Gold aggregation stage."),
+    ("publish", "Publish Gold Delta tables to PostgreSQL (requires POSTGRES_* env vars)."),
+    ("all", "Run the full ELT pipeline."),
+    ("dashboard", "Start the monitoring dashboard."),
+    ("test", "Run the test suite."),
 ]
 
 
@@ -87,20 +82,18 @@ class PipelineOrchestrator:
             self.batch_id,
             exec_id,
         )
-        run_dataset_job()
 
     def _run_bronze(self) -> None:
         from elt_lakehouse.spark.jobs.bronze_job import run_bronze_ingestion
 
         exec_id = IDGenerator.execution_id("bronze")
-        self._execution_stage(stage="bronze", fn=run_bronze_ingestion)
+        self._execution_stage(stage="bronze", fn=lambda: run_bronze_ingestion)
         logger.info(
             "Stage: bronze | run_id: %s | batch_id: %s | execution_id: %s",
             self.run_id,
             self.batch_id,
             exec_id,
         )
-        run_bronze_ingestion(spark=self.spark)
 
     def _run_silver(self) -> None:
         from elt_lakehouse.spark.jobs.silver_job import run_silver_processing
@@ -127,21 +120,20 @@ class PipelineOrchestrator:
             self.batch_id,
             exec_id,
         )
-        run_gold_processing()
+
 
     def _serve_gold(self) -> None:
         from elt_lakehouse.serving.postgres_writer import publish_gold
 
         exec_id = IDGenerator.execution_id("serve_gold")
-        self._execution_stage(stage="serve_gold", fn=publish_gold)
+        self._execution_stage(stage="serve_gold", fn=lambda: publish_gold(spark=self.spark))
         logger.info(
             "Stage: serve_gold | run_id: %s | batch_id: %s | execution_id: %s",
             self.run_id,
             self.batch_id,
             exec_id,
         )
-        publish_gold(spark=self.spark)
-
+        
     def _setup_postgres(self) -> None:
         from elt_lakehouse.warehouse.postgres.configure import (
             configure_postgres_from_environment,
@@ -188,17 +180,17 @@ class PipelineOrchestrator:
 
     def _dispatch(self) -> None:
         handlers = {
-            "setup": self._run_setup,
+            "init_data": self._run_setup,
             "build_pool": self._run_pool,
             "build_dataset": self._run_dataset,
-            "bronze_runner": self._run_bronze,
-            "silver_runner": self._run_silver,
-            "gold_runner": self._run_gold,
-            "serve_gold": self._serve_gold,
-            "postgres_setup": self._setup_postgres,
-            "run_pipeline": self._run_full_pipeline,
-            "launch_dashboard": self._launch_dashboard,
-            "run_tests": self._run_tests,
+            "bronze": self._run_bronze,
+            "silver": self._run_silver,
+            "gold": self._run_gold,
+            "publish": self._serve_gold,
+            "init_db": self._setup_postgres,
+            "all": self._run_full_pipeline,
+            "dashboard": self._launch_dashboard,
+            "test": self._run_tests,
         }
 
         for flag, handler in handlers.items():

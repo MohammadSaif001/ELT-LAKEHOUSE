@@ -1,5 +1,6 @@
 import os
 import json
+import dotenv
 
 from delta.tables import DeltaTable
 from pyspark.sql import DataFrame, SparkSession, functions as F
@@ -9,7 +10,7 @@ from elt_lakehouse.spark.utils.memory import monitor_memory
 from elt_lakehouse.tracking.context import get_context
 
 logger = get_logger(__name__)
-
+dotenv.load_dotenv()  # Load environment variables from .env file
 
 # ===============================
 # Write DataFrame to Delta Lake

@@ -1,3 +1,4 @@
+import shutil
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -26,13 +27,9 @@ from elt_lakehouse.tracking.manifest import (
 
 logger = get_logger(__name__)
 
-# =======================
-# Build Dataset
-# =======================
-
 
 @monitor_memory
-def run_dataset_job(output_dir: str = "storage/generated") -> None:
+def run_dataset_job(output_dir: str | Path = "storage/generated") -> Path:
     start_time: datetime = datetime.now(UTC)
 
     ctx = get_context()
@@ -71,8 +68,10 @@ def run_dataset_job(output_dir: str = "storage/generated") -> None:
         for filename in EXPECTED_TABLES.values():
             src_file = output_path / filename
             dest_file = batch_dir / filename
+            dest_file.parent.mkdir(parents=True, exist_ok=True)
             if src_file.is_file() and not dest_file.is_file():
-                src_file.replace(dest_file)
+                shutil.copy2(src_file, dest_file)
+                src_file.unlink()
 
         manifest_path = write_manifest(
             batch_dir=batch_dir,

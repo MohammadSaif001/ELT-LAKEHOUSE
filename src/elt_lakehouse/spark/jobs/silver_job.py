@@ -33,20 +33,14 @@ logger = get_logger(__name__)
 def _resolve_silver_batch_id() -> str | None:
     ctx_batch = get_context().get("batch_id")
     if ctx_batch and ctx_batch != "-":
-        print(
-            f"Resolved batch_id from and inside from the if condition context: {ctx_batch}"
-        )
+        logger.info("Using batch_id from context: %s", ctx_batch)
         return ctx_batch
 
-    print(f"ctx batch from the outside if condition: {ctx_batch}")
-
     events = read_events(stage="dataset", event_type="STAGE_SUCCEEDED")
-    print(f"Events read from read_events: {events}")
     if isinstance(events, dict):
         batch_id = events.get("batch_id")
         if batch_id and batch_id != "-":
             return batch_id
-    print(f"batch_id: {batch_id}")
     return None
 
 
