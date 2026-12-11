@@ -215,7 +215,7 @@ def test_table_like_continuation_line_is_not_a_new_event(tmp_path):
         "| col_a | col_b | col_c | col_d |\n"
         "2026-10-29 04:00:02 | INFO | x | next\n"
     )
-    events = log_reader.read_events(tmp_path)
+    events = log_reader.get_latest_stage_event(tmp_path)
     assert [e.message.splitlines()[0] for e in events] == ["step failed", "next"]
     assert "| col_a |" in events[0].message
 
@@ -227,7 +227,7 @@ def test_dashboard_logger_lines_are_ignored(tmp_path):
         "continuation of a dashboard record\n"
         "2026-10-29 04:00:02 | INFO | elt_lakehouse.spark.jobs.silver_job | Silver ok\n"
     )
-    events = log_reader.read_events(tmp_path)
+    events = log_reader.get_latest_stage_event(tmp_path)
     assert [e.logger_name for e in events] == ["elt_lakehouse.spark.jobs.silver_job"]
 
 
@@ -235,11 +235,11 @@ def test_events_are_cached_until_file_changes(tmp_path):
     b = LogBuilder()
     b.full_run()
     b.write(tmp_path)
-    first = log_reader.read_events(tmp_path)
-    assert log_reader.read_events(tmp_path) is first
+    first = log_reader.get_latest_stage_event(tmp_path)
+    assert log_reader.get_latest_stage_event(tmp_path) is first
     with (tmp_path / "logs" / "application.log").open("a") as fh:
         fh.write("2030-01-01 00:00:00 | INFO | x | extra\n")
-    assert log_reader.read_events(tmp_path) is not first
+    assert log_reader.get_latest_stage_event(tmp_path) is not first
 
 
 def test_registry_strings_exist_in_source():

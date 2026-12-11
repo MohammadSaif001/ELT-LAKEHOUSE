@@ -18,7 +18,7 @@ EXPECTED_TABLES: dict[str, str] = {
 }
 
 
-def get_batch_dir(batch_id: str) -> Path:
+def ensure_batch_dir(batch_id: str) -> Path:
     batch_dir = GENERATED_DIR / batch_id
     batch_dir.mkdir(parents=True, exist_ok=True)
     return batch_dir

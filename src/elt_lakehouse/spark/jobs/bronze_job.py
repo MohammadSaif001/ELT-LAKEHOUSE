@@ -14,7 +14,6 @@ from elt_lakehouse.spark.common.spark_session import create_spark_session
 from elt_lakehouse.spark.utils.memory import monitor_memory
 from elt_lakehouse.tracking.context import bind_context, get_context
 
-
 logger = get_logger(__name__)
 
 

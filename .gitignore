@@ -3,6 +3,9 @@
 /data/profiling/
 /storage/
 
+# Notebooks
+/notebooks/
+
 # Generated metadata and pipeline state
 /metadata/pools/
 /metadata/checkpoints/

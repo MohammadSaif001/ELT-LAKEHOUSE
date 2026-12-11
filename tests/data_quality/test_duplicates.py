@@ -1,9 +1,9 @@
 from elt_lakehouse.generators.base.data_loading import load_generated_data
-from elt_lakehouse.tracking.context import read_events
+from elt_lakehouse.tracking.context import get_latest_stage_event
 
 
 def get_test_file(file: str) -> str:
-    events = read_events(stage="dataset", event_type="STAGE_SUCCEEDED")
+    events = get_latest_stage_event(stage="dataset", event_type="STAGE_SUCCEEDED")
     if not isinstance(events, dict):
         raise TypeError(f"Expected dict, got {type(events).__name__}")
     batch_id = events.get("batch_id")
@@ -19,6 +19,7 @@ PAYMENTS_WITH_ID: str = get_test_file("generated_payments_data.parquet")
 CUSTOMER_WITH_ID: str = get_test_file("generated_customers_data.parquet")
 SELLER_WITH_ID: str = get_test_file("generated_sellers_data.parquet")
 PRODUCT_WITH_ID: str = get_test_file("generated_products_data.parquet")
+
 
 def assert_unique(values, name) -> None:
     """

@@ -2,13 +2,14 @@ import json
 from datetime import UTC, datetime
 
 from delta.tables import DeltaTable
-from pyspark.sql import DataFrame, SparkSession, functions as F
+from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import functions as F
 from pyspark.storagelevel import StorageLevel
 
 from elt_lakehouse.ingestion.core.writer import (
     SILVER_PRIMARY_KEYS,
+    upsert_silver_table,
     write_delta,
-    write_silver_merge,
 )
 from elt_lakehouse.spark.common.logger import get_logger
 from elt_lakehouse.spark.common.paths import SILVER_DIR
@@ -25,7 +26,11 @@ from elt_lakehouse.spark.silver.product_silver import process_products
 from elt_lakehouse.spark.silver.reviews_silver import process_reviews
 from elt_lakehouse.spark.silver.sellers_silver import process_sellers
 from elt_lakehouse.spark.utils.memory import monitor_memory
-from elt_lakehouse.tracking.context import bind_context, get_context, read_events
+from elt_lakehouse.tracking.context import (
+    bind_context,
+    get_context,
+    get_latest_stage_event,
+)
 
 logger = get_logger(__name__)
 
@@ -36,7 +41,7 @@ def _resolve_silver_batch_id() -> str | None:
         logger.info("Using batch_id from context: %s", ctx_batch)
         return ctx_batch
 
-    events = read_events(stage="dataset", event_type="STAGE_SUCCEEDED")
+    events = get_latest_stage_event(stage="dataset", event_type="STAGE_SUCCEEDED")
     if isinstance(events, dict):
         batch_id = events.get("batch_id")
         if batch_id and batch_id != "-":
@@ -217,7 +222,7 @@ def run_silver_processing(spark=None) -> None:
                     f"Silver DataFrame for {name} is empty; skipping write to {output_path}"
                 )
             if primary_keys:
-                write_silver_merge(df, output_path, primary_keys)
+                upsert_silver_table(df, output_path, primary_keys)
             else:
                 write_delta(df, output_path, spark=spark)
 

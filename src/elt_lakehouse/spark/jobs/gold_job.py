@@ -209,7 +209,7 @@ def _run_dbt() -> None:
             raise RuntimeError("dbt Gold build failed; see the dbt output above.")
 
 
-def main() -> None:
+def run_gold_stage() -> None:
     logger.info("main started")
     os.environ.setdefault("SPARK_LOCAL_IP", SPARK_CONFIG["local_ip"])
     from elt_lakehouse.spark.common.spark_session import create_spark_session
@@ -238,4 +238,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run_gold_stage()

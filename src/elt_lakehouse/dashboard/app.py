@@ -295,7 +295,7 @@ def index(request: Request):
             log_reader.LogEvent(
                 e.timestamp, e.level, e.logger_name, sanitize_log(e.message)
             )
-            for e in reversed(log_reader.read_events(PROJECT_ROOT)[-100:])
+            for e in reversed(log_reader.get_latest_stage_event(PROJECT_ROOT)[-100:])
         ],
         active_page="home",
         page_number="01",
@@ -359,7 +359,7 @@ def storage_health(request: Request):
 def technical_details(request: Request):
     logger.info("Rendering technical details view")
     overview = _overview(request)
-    events = log_reader.read_events(PROJECT_ROOT)
+    events = log_reader.get_latest_stage_event(PROJECT_ROOT)
     log_tail = [
         log_reader.LogEvent(
             e.timestamp,

@@ -1,9 +1,10 @@
-import os
 import json
-import dotenv
+import os
 
+import dotenv
 from delta.tables import DeltaTable
-from pyspark.sql import DataFrame, SparkSession, functions as F
+from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import functions as F
 
 from elt_lakehouse.spark.common.logger import get_logger
 from elt_lakehouse.spark.utils.memory import monitor_memory
@@ -42,7 +43,7 @@ def _written_row_count(df: DataFrame, output_path: str) -> int | None:
     return None
 
 
-def write_silver_merge(
+def upsert_silver_table(
     df: DataFrame,
     output_path: str,
     primary_keys: list[str],

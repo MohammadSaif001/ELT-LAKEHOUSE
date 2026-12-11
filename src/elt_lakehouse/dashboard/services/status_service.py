@@ -482,7 +482,7 @@ def _latest_run_timing(
 
 def get_overview(project_root: Path) -> PipelineOverview:
     logger.info("Building pipeline overview: root=%s", project_root)
-    events = log_reader.read_events(project_root)
+    events = log_reader.get_latest_stage_event(project_root)
     recent_runs = _build_recent_runs(events)
     started, finished, duration = _latest_run_timing(recent_runs)
     latest_run = recent_runs[0] if recent_runs else None

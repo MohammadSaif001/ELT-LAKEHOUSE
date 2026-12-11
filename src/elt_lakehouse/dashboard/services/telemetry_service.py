@@ -244,7 +244,7 @@ def build_telemetry(
     overview: PipelineOverview,
     dbt_summary: DbtRunSummary | None,
 ) -> dict[str, Any]:
-    events = log_reader.read_events(project_root)
+    events = log_reader.get_latest_stage_event(project_root)
     runs = build_runs(events)
     recent = runs[-MAX_RUNS:]
     latest = runs[-1] if runs else None
@@ -274,9 +274,9 @@ def build_telemetry(
     run_series = [
         {
             "gap_h": gaps.get(r.index),
-            "label": r.started.strftime("%d %b %H:%M")
-            if r.started
-            else f"run {r.index + 1}",
+            "label": (
+                r.started.strftime("%d %b %H:%M") if r.started else f"run {r.index + 1}"
+            ),
             "full": _iso(r.started),
             "status": r.status,
             "duration": r.duration_s,
@@ -291,9 +291,9 @@ def build_telemetry(
     # ---- stage timing (trend + latest gantt) --------------------------
     stage_trend = [
         {
-            "label": r.started.strftime("%d %b %H:%M")
-            if r.started
-            else f"run {r.index + 1}",
+            "label": (
+                r.started.strftime("%d %b %H:%M") if r.started else f"run {r.index + 1}"
+            ),
             "status": r.status,
             "stages": {s.key: s.duration_s for s in r.stages},
         }

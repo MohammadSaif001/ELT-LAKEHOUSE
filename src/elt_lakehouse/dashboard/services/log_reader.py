@@ -60,7 +60,7 @@ def log_file_path(project_root: Path) -> Path:
     return project_root / "logs" / "application.log"
 
 
-def read_events(project_root: Path) -> list[LogEvent]:
+def get_latest_stage_event(project_root: Path) -> list[LogEvent]:
     """Parse the application log into structured events.
 
     Returns an empty list gracefully if the log file does not exist yet

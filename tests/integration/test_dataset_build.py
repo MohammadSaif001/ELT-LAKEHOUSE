@@ -20,9 +20,7 @@ def test_build_pipeline(tmp_path):
         file_path = batch_dir / filename
         assert file_path.exists(), f"{filename} was not created"
     # Content validation
-    orders = load_generated_data(
-        "generated_orders_data.parquet", base_dir=batch_dir
-    )
+    orders = load_generated_data("generated_orders_data.parquet", base_dir=batch_dir)
     assert isinstance(orders, list)
     assert len(orders) > 0
     assert "order_id" in orders[0]
