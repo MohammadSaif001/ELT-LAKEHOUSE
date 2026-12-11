@@ -9,7 +9,7 @@ on:
     branches:
       - main
       - "**"
-  workflow_dispatch:
+  workflow_dishpatch_action:
 
 jobs:
   import-smoke-test:

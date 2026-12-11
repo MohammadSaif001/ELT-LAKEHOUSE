@@ -1,7 +1,7 @@
 from pyspark.sql import SparkSession
 
 from elt_lakehouse.config.config_loader import load_yaml
-from elt_lakehouse.ingestion.core.ingest_bronze_table import ingest_bronze_table
+from elt_lakehouse.ingestion.core.ingestor import ingest_bronze_table
 from elt_lakehouse.spark.common.logger import get_logger
 
 logger = get_logger(__name__)

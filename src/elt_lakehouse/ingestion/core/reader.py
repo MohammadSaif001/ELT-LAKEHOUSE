@@ -4,9 +4,9 @@ from pathlib import Path
 from pyspark.sql import DataFrame, SparkSession
 
 from elt_lakehouse.spark.common.logger import get_logger
-from elt_lakehouse.spark.utils.memory import monitor_memory
-from elt_lakehouse.tracking.context import get_latest_stage_event, get_context
 from elt_lakehouse.spark.common.paths import GENERATED_DIR
+from elt_lakehouse.spark.utils.memory import monitor_memory
+from elt_lakehouse.tracking.context import get_context, get_latest_stage_event
 
 logger = get_logger(__name__)
 

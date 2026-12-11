@@ -5,7 +5,6 @@ from email.mime.text import MIMEText
 
 from dotenv import load_dotenv
 
-from elt_lakehouse.report_sender.report_render import format_html_report
 from elt_lakehouse.spark.common.logger import get_logger
 
 logger = get_logger(__name__)

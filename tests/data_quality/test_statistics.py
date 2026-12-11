@@ -4,7 +4,6 @@ from elt_lakehouse.generators.base.data_loading import load_generated_data
 from elt_lakehouse.generators.base.distribution_loader import load_distribution
 
 # Helpler function to calculate the distribution of values in a given column of a list of dictionaries.
-
 from elt_lakehouse.tracking.context import get_latest_stage_event
 
 

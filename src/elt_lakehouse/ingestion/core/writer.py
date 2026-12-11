@@ -1,9 +1,10 @@
-import os
 import json
-import dotenv
+import os
 
+import dotenv
 from delta.tables import DeltaTable
-from pyspark.sql import DataFrame, SparkSession, functions as F
+from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import functions as F
 
 from elt_lakehouse.spark.common.logger import get_logger
 from elt_lakehouse.spark.utils.memory import monitor_memory

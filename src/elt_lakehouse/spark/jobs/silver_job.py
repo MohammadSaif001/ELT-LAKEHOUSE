@@ -2,13 +2,14 @@ import json
 from datetime import UTC, datetime
 
 from delta.tables import DeltaTable
-from pyspark.sql import DataFrame, SparkSession, functions as F
+from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import functions as F
 from pyspark.storagelevel import StorageLevel
 
 from elt_lakehouse.ingestion.core.writer import (
     SILVER_PRIMARY_KEYS,
-    write_delta,
     upsert_silver_table,
+    write_delta,
 )
 from elt_lakehouse.spark.common.logger import get_logger
 from elt_lakehouse.spark.common.paths import SILVER_DIR
