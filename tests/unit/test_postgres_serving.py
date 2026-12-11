@@ -109,7 +109,7 @@ def test_publish_table_row_count_mismatch_raises(fake_io, monkeypatch):
 
 
 def test_publish_gold_dimensions_before_facts(fake_io):
-    result = pw.publish_gold(MagicMock())
+    result = pw.publish_gold_tables(MagicMock())
     written = [c[1] for c in fake_io if c[0] == "write"]
     assert written == list(result)
     assert written.index("dim_customer") < written.index("fact_orders")
@@ -124,14 +124,14 @@ def test_publish_gold_attempts_all_then_reports_failures(fake_io, monkeypatch):
 
     monkeypatch.setattr(pw, "write_postgres", flaky)
     with pytest.raises(RuntimeError, match="dim_date"):
-        pw.publish_gold(MagicMock())
+        pw.publish_gold_tables(MagicMock())
     assert len([c for c in fake_io if c[0] == "write"]) == 8  # the rest still ran
 
 
 def test_publish_gold_only_and_unknown(fake_io):
-    assert list(pw.publish_gold(MagicMock(), only=["fact_orders"])) == ["fact_orders"]
+    assert list(pw.publish_gold_tables(MagicMock(), only=["fact_orders"])) == ["fact_orders"]
     with pytest.raises(ValueError):
-        pw.publish_gold(MagicMock(), only=["nope"])
+        pw.publish_gold_tables(MagicMock(), only=["nope"])
 
 
 def test_publish_gold_fails_before_writing_when_tables_missing(fake_io, monkeypatch):
@@ -139,7 +139,7 @@ def test_publish_gold_fails_before_writing_when_tables_missing(fake_io, monkeypa
         pw, "missing_tables", lambda spark, tables, schema: ["fact_orders"]
     )
     with pytest.raises(RuntimeError, match="fact_orders.*create_tables|missing"):
-        pw.publish_gold(MagicMock())
+        pw.publish_gold_tables(MagicMock())
     assert [c for c in fake_io if c[0] == "write"] == []  # nothing was written
 
 
@@ -150,7 +150,7 @@ def test_preflight_checks_only_selected_tables(fake_io, monkeypatch):
         "missing_tables",
         lambda spark, tables, schema: seen.setdefault("tables", tables) and [],
     )
-    pw.publish_gold(MagicMock(), only=["dim_seller"])
+    pw.publish_gold_tables(MagicMock(), only=["dim_seller"])
     assert seen["tables"] == ["dim_seller"]
 
 
