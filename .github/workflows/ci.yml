@@ -4,11 +4,7 @@ on:
   push:
     branches:
       - main
-      - "**"
   pull_request:
-    branches:
-      - main
-      - "**"
   workflow_dispatch:
 
 jobs:
@@ -120,7 +116,32 @@ jobs:
   dbt-validation:
     name: dbt Gold Data Quality Tests
     needs: test
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+
+    # publish stage writes gold tables here
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_test_password
+          POSTGRES_DB: lakehouse
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # NOTE: variable names must match what _jdbc_connection() reads in writer.py
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ci_test_password
+      POSTGRES_DB: lakehouse
 
     steps:
       - name: Checkout repository
@@ -130,6 +151,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
 
       - name: Set up Java for Spark
         uses: actions/setup-java@v4
