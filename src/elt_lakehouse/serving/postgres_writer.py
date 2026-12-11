@@ -93,7 +93,7 @@ def publish_table(
     return source_rows
 
 
-def publish_gold(spark, only: list[str] | None = None) -> dict[str, int]:
+def publish_gold_tables(spark, only: list[str] | None = None) -> dict[str, int]:
     """Publish every configured Gold table (or just ``only``). Returns rows per table.
 
     Every table is attempted; if any fail, one error listing them is raised at

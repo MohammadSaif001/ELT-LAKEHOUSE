@@ -5,9 +5,8 @@ from pyspark.sql import DataFrame, SparkSession
 
 from elt_lakehouse.spark.common.logger import get_logger
 from elt_lakehouse.spark.utils.memory import monitor_memory
-from elt_lakehouse.tracking.context import read_events, get_context
+from elt_lakehouse.tracking.context import get_latest_stage_event, get_context
 from elt_lakehouse.spark.common.paths import GENERATED_DIR
-
 
 logger = get_logger(__name__)
 
@@ -21,7 +20,7 @@ def resolve_batch_id() -> str | None:
     ctx_batch = get_context().get("batch_id")
     if ctx_batch and ctx_batch != "-":
         return ctx_batch
-    events = read_events(stage="dataset", event_type="STAGE_SUCCEEDED")
+    events = get_latest_stage_event(stage="dataset", event_type="STAGE_SUCCEEDED")
     if not isinstance(events, dict):
         raise TypeError(f"Expected dict, got {type(events).__name__}")
     if isinstance(events, dict):

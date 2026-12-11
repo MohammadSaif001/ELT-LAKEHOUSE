@@ -45,7 +45,7 @@ def test_log_reader_parses_structured_runtime_context(tmp_path):
         ],
     )
 
-    events = log_reader.read_events(tmp_path)
+    events = log_reader.get_latest_stage_event(tmp_path)
 
     assert events[0].fields == {
         "command": "build",

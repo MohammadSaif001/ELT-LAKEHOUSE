@@ -42,7 +42,7 @@ def _written_row_count(df: DataFrame, output_path: str) -> int | None:
     return None
 
 
-def write_silver_merge(
+def upsert_silver_table(
     df: DataFrame,
     output_path: str,
     primary_keys: list[str],

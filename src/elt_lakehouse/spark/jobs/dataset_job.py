@@ -21,7 +21,7 @@ from elt_lakehouse.tracking.context import get_context
 from elt_lakehouse.tracking.ids import IDGenerator
 from elt_lakehouse.tracking.manifest import (
     EXPECTED_TABLES,
-    get_batch_dir,
+    ensure_batch_dir,
     write_manifest,
 )
 
@@ -39,7 +39,7 @@ def run_dataset_job(output_dir: str | Path = "storage/generated") -> Path:
         batch_id = IDGenerator.batch_id()
     run_id = ctx.get("run_id", "-")
 
-    batch_dir = get_batch_dir(batch_id)
+    batch_dir = ensure_batch_dir(batch_id)
 
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)

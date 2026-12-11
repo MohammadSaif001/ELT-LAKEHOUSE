@@ -9,10 +9,9 @@ from elt_lakehouse.spark.common.paths import GENERATED_DIR, BRONZE_DIR
 from elt_lakehouse.spark.utils.memory import monitor_memory
 from elt_lakehouse.tracking.context import (
     get_context,
-    read_events,
+    get_latest_stage_event,
     bind_context,
 )
-
 
 logger = get_logger(__name__)
 
@@ -23,7 +22,7 @@ def _get_active_batch_id() -> str:
     if ctx_batch and ctx_batch != "-":
         return ctx_batch
 
-    event = read_events(stage="dataset", event_type="STAGE_SUCCEEDED")
+    event = get_latest_stage_event(stage="dataset", event_type="STAGE_SUCCEEDED")
     if isinstance(event, dict):
         batch_id = event.get("batch_id")
         if batch_id and batch_id != "-":
@@ -36,7 +35,7 @@ def _get_active_batch_id() -> str:
 
 
 @monitor_memory
-def ingestor(
+def ingest_bronze_table(
     file_name: str, table_name: str, spark: SparkSession, mode: str = "overwrite"
 ) -> None:
     batch_id = _get_active_batch_id()
