@@ -9,7 +9,7 @@ on:
     branches:
       - main
       - "**"
-  workflow_dishpatch_action:
+  workflow_dispatch:
 
 jobs:
   import-smoke-test:
@@ -149,4 +149,4 @@ jobs:
       - name: Run complete ELT pipeline and dbt validation
         env:
           DBT_TARGET: ci
-        run: elt --run-pipeline
+        run: elt --all
