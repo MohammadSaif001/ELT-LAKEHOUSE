@@ -86,9 +86,8 @@ def build_order_profiles() -> None:
         "order_estimated_delivery_date",
     ]
 
-    order[date_cols] = order[date_cols].apply(
-        lambda col: pd.to_datetime(col, errors="coerce")
-    )
+    for col in date_cols:
+        order[col] = pd.to_datetime(order[col], errors="coerce")
 
     approval_delay = (
         order["order_approved_at"].astype("datetime64[ns]")
@@ -279,10 +278,10 @@ def build_order_profiles() -> None:
         - merged["order_purchase_timestamp"].astype("datetime64[ns]")
     ).dt.days
 
-    shipping_days = shipping_days.describe().to_dict()
+    shipping_stats = shipping_days.describe().to_dict()
 
     save_profile(
-        shipping_days,
+        shipping_stats,
         "order_shipping_delay_stats.json",
     )
 

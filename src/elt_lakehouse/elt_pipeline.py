@@ -11,11 +11,7 @@ from typing import TYPE_CHECKING
 from elt_lakehouse.spark.common.logger import get_logger
 from elt_lakehouse.spark.common.spark_session import create_spark_session
 from elt_lakehouse.spark.utils.memory import monitor_memory
-from elt_lakehouse.tracking.context import (
-    bind_context,
-    emit_event,
-    event_has_succeeded,
-)
+from elt_lakehouse.tracking.context import bind_context, emit_event, event_has_succeeded
 from elt_lakehouse.tracking.ids import IDGenerator
 
 if TYPE_CHECKING:
@@ -175,7 +171,7 @@ class PipelineOrchestrator:
                 handler()
                 return
 
-    def _run_stage(self, stage: str, fn: Callable[[], None]) -> None:
+    def _run_stage(self, stage: str, fn: Callable[[], object]) -> None:
         if (
             self.batch_id
             and not getattr(self.args, "replay", False)
@@ -256,8 +252,7 @@ class PipelineOrchestrator:
                 error_type=type(error).__name__,
                 error_message=str(error)[:1000],
             )
-            logger.exception("Pipeline failed with a critical error: %s", error)
-            raise
+            logger.exception("Pipeline failed with a critical error.")
         finally:
             self._stop_spark()
             if self.args.send_report:

@@ -34,12 +34,12 @@ def generate_customer_location(customer: dict) -> dict:
             coords = city_coordinate_map[random.choice(valid_cities)]
         else:
             fallback_coords = config.get("fallback_cordinates", {})
-            coords: dict = {
+            coords = {
                 "geolocation_lat": fallback_coords.get("lat", 0.0),
                 "geolocation_lng": fallback_coords.get("long", 0.0),
             }
     else:
-        coords: dict = city_coordinate_map[city]
+        coords = city_coordinate_map[city]
 
     jitter = config.get("jitter_degrees", 0.0)
 

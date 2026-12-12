@@ -104,9 +104,9 @@ def generate_approved_timestamp(purchase_timestamp: datetime) -> datetime:
     MIN_HOURS = DELAY_MODELS["approved_delay"]["min_hours"]
     MAX_HOURS = DELAY_MODELS["approved_delay"]["max_hours"]
 
-    delay_hours: int = round(random.lognormvariate(MU, SIGMA))
+    _delay_hours: int = round(random.lognormvariate(MU, SIGMA))
     delay_hours: int = max(
-        MIN_HOURS, min(MAX_HOURS, delay_hours)
+        MIN_HOURS, min(MAX_HOURS, _delay_hours)
     )  # Bound it to at most 30 days
     return purchase_timestamp + timedelta(hours=delay_hours)
 
@@ -153,9 +153,17 @@ def generate_order(customer_ids: list[str]) -> dict:
         approved_at = generate_approved_timestamp(purchase_timestamp)
 
     if order_status in GEN_CONFIG_STATUS["shipped_or_later"]:
+        if approved_at is None:
+            raise RuntimeError(
+                f"Order status {order_status!r} requires an approval timestamp"
+            )
         delivered_carrier_date = generate_delivered_carrier_date(approved_at)
 
     if order_status in GEN_CONFIG_STATUS["delivered"]:
+        if delivered_carrier_date is None:
+            raise RuntimeError(
+                f"Order status {order_status!r} requires a carrier delivery timestamp"
+            )
         delivered_customer_date = generate_delivered_customer_date(
             delivered_carrier_date
         )

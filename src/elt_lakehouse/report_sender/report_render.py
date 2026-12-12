@@ -1,13 +1,14 @@
 import html
 from numbers import Real
 from textwrap import fill
+from typing import TypeGuard
 
 REPORT_WIDTH = 72
 DEFAULT_LAYERS = ("bronze", "silver", "gold")
 STAGE_ORDER = ("pool", "dataset", "bronze", "silver", "gold", "serve_gold", "publish")
 
 
-def _is_number(value) -> bool:
+def _is_number(value: object) -> TypeGuard[float]:
     return isinstance(value, Real) and not isinstance(value, bool)
 
 
@@ -43,13 +44,17 @@ def _parse_report(report: dict) -> dict:
     if not isinstance(report, dict):
         raise TypeError("report must be a dictionary")
 
-    raw_datasets = (
-        report.get("datasets") if isinstance(report.get("datasets"), dict) else {}
-    )
-    raw_layers = report.get("layers") if isinstance(report.get("layers"), dict) else {}
-    raw_errors = (
-        report.get("errors") if isinstance(report.get("errors"), (list, tuple)) else []
-    )
+    raw_datasets = report.get("datasets")
+    if not isinstance(raw_datasets, dict):
+        raw_datasets = {}
+
+    raw_layers = report.get("layers")
+    if not isinstance(raw_layers, dict):
+        raw_layers = {}
+
+    raw_errors = report.get("errors")
+    if not isinstance(raw_errors, (list, tuple)):
+        raw_errors = []
 
     status = _display(report.get("status"), "UNKNOWN").upper()
     duration = report.get("duration")
@@ -96,7 +101,9 @@ def _parse_report(report: dict) -> dict:
     layers = []
     layer_failures = False
     for name in layer_names:
-        layer = raw_layers.get(name) if isinstance(raw_layers.get(name), dict) else {}
+        layer = raw_layers.get(name)
+        if not isinstance(layer, dict):
+            layer = {}
         layer_status = str(layer.get("status") or "NOT EXECUTED").upper()
         layer_dur = layer.get("duration")
         valid_layer_dur = (
@@ -335,15 +342,12 @@ def _kpi_card(label: str, value: str, caption: str, color: str = "#0f172a") -> s
 
 
 def _layers_table(layers: list) -> str:
-    rows = "".join(
-        f"""<tr>
+    rows = "".join(f"""<tr>
             <td style="padding:10px 14px;border-top:{"0" if index == 0 else "1px solid #e2e8f0"};border-left:4px solid {_STATUS_STYLES.get(layer["status"], _GREY)[2]};font-weight:600;">{html.escape(layer["name"])}</td>
             <td style="padding:10px 8px;border-top:{"0" if index == 0 else "1px solid #e2e8f0"};">{_badge(layer["status"])}</td>
             <td style="padding:10px 8px;border-top:{"0" if index == 0 else "1px solid #e2e8f0"};text-align:right;font-family:{_MONO};color:#0f172a;white-space:nowrap;">{html.escape(layer["duration"])}</td>
             <td style="padding:10px 14px 10px 4px;border-top:{"0" if index == 0 else "1px solid #e2e8f0"};text-align:right;font-family:{_MONO};font-size:11px;color:#64748b;width:44px;white-space:nowrap;">{html.escape(layer["share"])}</td>
-        </tr>"""
-        for index, layer in enumerate(layers)
-    )
+        </tr>""" for index, layer in enumerate(layers))
     return (
         f'<table {_TABLE} style="font-size:13px;border:1px solid #e2e8f0;'
         f'border-radius:6px;border-collapse:separate;overflow:hidden;">{rows}</table>'

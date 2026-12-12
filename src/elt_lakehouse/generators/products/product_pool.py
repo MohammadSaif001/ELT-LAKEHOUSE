@@ -15,11 +15,18 @@ logger = get_logger(__name__)
 
 def build_product_pool() -> int:
     pool_name: str = "product_pool.parquet"
-    PRODUCT_POOL: int = POOL_CONFIG["products"]
+    product_pool_size: int | None = None
+
     try:
-        logger.info("Generating product pool : size=%d ", PRODUCT_POOL)
+        if POOL_CONFIG is None:
+            raise ValueError("Generator config must define pool_sizes or pool_size")
+        product_pool_size = int(POOL_CONFIG["products"])
+
+        logger.info("Generating product pool : size=%d ", product_pool_size)
         products = build_pool(
-            generator_function=generate_product, pool_name=pool_name, size=PRODUCT_POOL
+            generator_function=generate_product,
+            pool_name=pool_name,
+            size=product_pool_size,
         )
 
         logger.info(
@@ -32,6 +39,6 @@ def build_product_pool() -> int:
         logger.exception(
             "Product pool generation failed: pool_name=%s, size=%d",
             pool_name,
-            PRODUCT_POOL,
+            product_pool_size,
         )
         raise

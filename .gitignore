@@ -3,9 +3,9 @@
 /data/profiling/
 /storage/
 
-# Notebooks
+# Notebooks and binary files
 /notebooks/
-
+/bin/
 # Generated metadata and pipeline state
 /metadata/pools/
 /metadata/checkpoints/

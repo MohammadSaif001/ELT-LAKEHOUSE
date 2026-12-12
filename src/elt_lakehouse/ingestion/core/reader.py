@@ -30,7 +30,7 @@ def resolve_batch_id() -> str | None:
     return None
 
 
-def resolve_parquet_path(input_path: str) -> str:
+def resolve_parquet_path(input_path: str) -> Path:
     raw = Path(input_path)
     if raw.is_file():
         return raw

@@ -1,4 +1,5 @@
 import os
+from collections.abc import Callable
 
 from pyspark.sql import SparkSession
 
@@ -63,16 +64,22 @@ def create_spark_session(app_name: str | None = None) -> SparkSession:
             .config("spark.jars.ivy", str(PROJECT_ROOT / ".ivy2"))
         )
 
+        configure_delta: Callable[..., SparkSession.Builder] | None = None
         try:
-            from delta import configure_spark_with_delta_pip as configure_delta
+            from delta import configure_spark_with_delta_pip
+
+            configure_delta = configure_spark_with_delta_pip
         except ImportError:
             configure_delta = None
+            logger.warning(
+                "Delta Lake package not found. Delta Lake support will be disabled."
+            )
 
         # JDBC driver for publishing Gold to PostgreSQL (downloaded once via Ivy).
         jdbc_package = load_yaml("postgress_config.yaml").get("jdbc", {}).get("package")
         extra_packages = [jdbc_package] if jdbc_package else []
 
-        if configure_delta:
+        if configure_delta is not None:
             spark = configure_delta(
                 builder, extra_packages=extra_packages
             ).getOrCreate()

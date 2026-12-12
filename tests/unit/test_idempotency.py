@@ -10,7 +10,7 @@ import pytest
 
 from elt_lakehouse import elt_pipeline
 from elt_lakehouse.elt_pipeline import PipelineOrchestrator
-from elt_lakehouse.ingestion.core.writer import write_delta, upsert_silver_table
+from elt_lakehouse.ingestion.core.writer import upsert_silver_table, write_delta
 from elt_lakehouse.spark.common.spark_session import create_spark_session
 from elt_lakehouse.tracking import context as tracking_context
 

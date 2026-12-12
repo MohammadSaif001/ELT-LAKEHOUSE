@@ -22,7 +22,7 @@ from collections import Counter, OrderedDict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
 from elt_lakehouse.dashboard.services import log_reader
 from elt_lakehouse.dashboard.services.dbt_reader import DbtRunSummary
@@ -34,6 +34,13 @@ MAX_RUNS = 12  # runs shown in trend charts
 MAX_BUCKETS = 24  # time buckets in the event-volume chart
 
 _DURATION_RE = re.compile(r"duration_s=([0-9]+(?:\.[0-9]+)?)")
+
+
+class LoggerRow(TypedDict):
+    label: str
+    info: int
+    warning: int
+    error: int
 
 
 @dataclass
@@ -191,8 +198,11 @@ def _iso(value: datetime | None) -> str | None:
 
 def _event_buckets(events: list[log_reader.LogEvent]) -> dict[str, Any]:
     """Event counts per level, bucketed hourly (<= 48h of log) or daily."""
-    stamped = [(_parse_ts(e.timestamp), e.normalized_level) for e in events]
-    stamped = [(t, lvl) for t, lvl in stamped if t is not None]
+    stamped = [
+        (ts, e.normalized_level)
+        for e in events
+        if (ts := _parse_ts(e.timestamp)) is not None
+    ]
     if not stamped:
         return {"unit": "hour", "buckets": []}
     first, last = min(t for t, _ in stamped), max(t for t, _ in stamped)
@@ -369,16 +379,17 @@ def build_telemetry(
         by_logger.setdefault(_stage_for_logger(e.logger_name), Counter())[
             e.normalized_level
         ] += 1
+    logger_rows: list[LoggerRow] = [
+        {
+            "label": name,
+            "info": c.get("INFO", 0) + c.get("DEBUG", 0),
+            "warning": c.get("WARNING", 0),
+            "error": c.get("ERROR", 0) + c.get("CRITICAL", 0),
+        }
+        for name, c in by_logger.items()
+    ]
     logger_series = sorted(
-        (
-            {
-                "label": name,
-                "info": c.get("INFO", 0) + c.get("DEBUG", 0),
-                "warning": c.get("WARNING", 0),
-                "error": c.get("ERROR", 0) + c.get("CRITICAL", 0),
-            }
-            for name, c in by_logger.items()
-        ),
+        logger_rows,
         key=lambda row: -(row["info"] + row["warning"] + row["error"]),
     )[:8]
 
@@ -447,7 +458,11 @@ def build_telemetry(
             "jobs_total": sum(job_counts.values()),
             "jobs_success": job_counts.get("SUCCESS", 0),
             "jobs_failed": job_counts.get("FAILED", 0),
-            "storage_total_mb": round(sum(s["bytes"] for s in storage) / 1048576, 2),
+            "storage_total_mb": round(
+                sum(layer.size_bytes or 0 for layer in overview.storage_layers)
+                / 1048576,
+                2,
+            ),
         },
         "duration_stats": duration_stats,
         "duration_stats_label": duration_stats_label,

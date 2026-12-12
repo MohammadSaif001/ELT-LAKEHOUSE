@@ -77,8 +77,7 @@ def _resolve_publish_batch_id() -> str:
 
 def _ensure_audit_table(conn: psycopg.Connection, schema: str) -> None:
     """Create the publish audit table if it does not already exist."""
-    query = sql.SQL(
-        """
+    query = sql.SQL("""
         CREATE TABLE IF NOT EXISTS {}.{} (
             run_id TEXT NOT NULL,
             batch_id TEXT NOT NULL,
@@ -88,8 +87,7 @@ def _ensure_audit_table(conn: psycopg.Connection, schema: str) -> None:
             target_rows BIGINT NOT NULL,
             published_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
-        """
-    ).format(sql.Identifier(schema), sql.Identifier(AUDIT_TABLE_NAME))
+        """).format(sql.Identifier(schema), sql.Identifier(AUDIT_TABLE_NAME))
 
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(query)
@@ -134,6 +132,7 @@ def _merge_staging_into_target(
     pk_ids = sql.SQL(", ").join(sql.Identifier(c) for c in pk_cols)
     update_cols = [c for c in columns if c not in pk_cols]
 
+    conflict_action: sql.Composable
     if update_cols:
         set_clause = sql.SQL(", ").join(
             sql.SQL("{col} = EXCLUDED.{col}").format(col=sql.Identifier(c))
@@ -171,7 +170,10 @@ def _merge_staging_into_target(
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(merge_query)
         cur.execute(count_query)
-        target_rows = int(cur.fetchone()[0])
+        count_row = cur.fetchone()
+        if count_row is None:
+            raise RuntimeError("Target row count query returned no result")
+        target_rows = int(count_row[0])
         cur.execute(drop_staging_query)
         cur.execute(
             audit_query,

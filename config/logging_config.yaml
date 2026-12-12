@@ -38,6 +38,9 @@ handlers:
 loggers:
   # The dashboard reads logs/application.log, so its own messages go to a
   # separate file and never propagate into the pipeline log.
+  py4j:
+    level: WARNING
+    
   dashboard:
     level: INFO
     handlers:

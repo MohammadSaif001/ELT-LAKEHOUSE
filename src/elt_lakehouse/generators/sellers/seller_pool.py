@@ -16,10 +16,13 @@ POOL_CONFIG = GEN_CONFIG.get("pool_sizes") or GEN_CONFIG.get("pool_size")
 def build_seller_pool() -> int:
     """Generate and persist the configured seller pool."""
     pool_name = "seller_pool.parquet"
-    seller_pool_size = None
+
+    seller_pool_size: int | None = None
 
     try:
-        seller_pool_size = POOL_CONFIG["sellers"]
+        if POOL_CONFIG is None:
+            raise ValueError("Generator config must define pool_sizes or pool_size")
+        seller_pool_size = int(POOL_CONFIG["sellers"])
         logger.info("Generating seller pool: size=%d", seller_pool_size)
         sellers = build_pool(
             generator_function=generate_seller,

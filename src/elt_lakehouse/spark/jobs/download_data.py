@@ -1,7 +1,5 @@
 from pathlib import Path
 
-import kaggle
-
 from elt_lakehouse.spark.common.logger import get_logger
 from elt_lakehouse.spark.common.paths import RAW_DATA_DIR
 
@@ -38,6 +36,7 @@ def download_dataset(
             "Dataset already exists at %s; skipping download.", dataset_download_path
         )
         return dataset_download_path
+    import kaggle
 
     dataset_download_path.mkdir(parents=True, exist_ok=True)
     logger.info(

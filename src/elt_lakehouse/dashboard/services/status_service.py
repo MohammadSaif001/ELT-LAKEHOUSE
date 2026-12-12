@@ -209,15 +209,12 @@ def _message_is_completion(message: str) -> bool:
 def _fmt_size(size_bytes: int | None) -> str:
     if not size_bytes:
         return "0 B"
+    size = float(size_bytes)
     for unit in ("B", "KB", "MB", "GB"):
-        if size_bytes < 1024:
-            return (
-                f"{size_bytes:.0f} {unit}"
-                if unit == "B"
-                else f"{size_bytes:.1f} {unit}"
-            )
-        size_bytes /= 1024
-    return f"{size_bytes:.1f} TB"
+        if size < 1024:
+            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{size:.1f} TB"
 
 
 def _aggregate(job_statuses: list[JobStatus]) -> str:
@@ -334,7 +331,7 @@ def _stage_execution(
             ),
         )
 
-    ts_str = stage_events[-1].timestamp if stage_events else None
+    ts_str = stage_events[-1].timestamp
     stale_qualifier = (
         " The last known activity is older than 24 hours, so this is not an active run."
         if last_activity and datetime.now() - last_activity > timedelta(hours=24)
@@ -495,20 +492,20 @@ def get_overview(project_root: Path) -> PipelineOverview:
 
     # Build a plain-language explanation for the top-level run status when it
     # is not a clean SUCCESS — callers should display this alongside the badge.
-    if latest_run_status == STATUS_UNKNOWN:
-        if not recent_runs:
-            latest_run_detail: str | None = (
-                "No pipeline start or completion event has been recorded yet. "
-                "Run the pipeline to populate execution history."
-            )
-        else:
-            latest_run_detail = (
-                f"The latest run event at {latest_run.timestamp} did not produce "
-                "a recognisable completion or failure signal. "
-                "Inspect Technical Details → Recent Logs for the last known state."
-            )
+    latest_run_detail: str | None
+    if latest_run is None:
+        latest_run_detail = (
+            "No pipeline start or completion event has been recorded yet. "
+            "Run the pipeline to populate execution history."
+        )
+    elif latest_run_status == STATUS_UNKNOWN:
+        latest_run_detail = (
+            f"The latest run event at {latest_run.timestamp} did not produce "
+            "a recognisable completion or failure signal. "
+            "Inspect Technical Details → Recent Logs for the last known state."
+        )
     elif latest_run_status == STATUS_RUNNING:
-        started_at = _parse_ts(latest_run.timestamp) if latest_run else None
+        started_at = _parse_ts(latest_run.timestamp)
         stale = started_at is not None and datetime.now() - started_at > timedelta(
             hours=24
         )

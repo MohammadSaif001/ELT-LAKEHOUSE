@@ -9,28 +9,35 @@ from elt_lakehouse.spark.common.paths import PIPELINE_STATUS_FILE
 
 EVENTS_FILES: Path = Path(PIPELINE_STATUS_FILE)
 
-_tracking_ctx: contextvars.ContextVar[dict[str, Any]] = contextvars.ContextVar(
+_tracking_ctx: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(
     "elt_tracking_context",
-    default={},
+    default=None,
 )
 
 
 def bind_context(**kwargs: str | None) -> None:
-    current: dict = dict(_tracking_ctx.get())
+    context = _tracking_ctx.get()
+    if context is None:
+        context = {}
+    current = dict(context)
     for key, value in kwargs.items():
         current[key] = "-" if value is None else value
     _tracking_ctx.set(current)
 
 
 def get_context() -> dict[str, Any]:
-    return _tracking_ctx.get()
+    context = _tracking_ctx.get()
+    if context is None:
+        context = {}
+        _tracking_ctx.set(context)
+    return context
 
 
 class TrackingIdFilter(logging.Filter):
     """Injects on immutable tracking event to metadata/pipeline_state/run_events.jsonl"""
 
     def filter(self, record: logging.LogRecord) -> bool:
-        ctx = _tracking_ctx.get()
+        ctx = get_context()
         record.run_id = ctx.get("run_id", "-")
         record.batch_id = ctx.get("batch_id", "-")
         record.execution_id = ctx.get("execution_id", "-")
@@ -39,7 +46,7 @@ class TrackingIdFilter(logging.Filter):
 
 
 def emit_event(event_type: str, **fields: Any) -> None:
-    ctx = _tracking_ctx.get()
+    ctx = get_context()
     payload = {
         "event_ts": datetime.now(UTC).isoformat(),
         "event_type": event_type,
@@ -64,7 +71,7 @@ def get_latest_stage_event(stage: str, event_type: str) -> dict[str, Any] | None
 
     for event in reversed(lines):
         if not isinstance(event, dict):
-            raise ValueError(f"Invalid event line: {event}")
+            raise TypeError(f"Invalid event line: {event}")
         if (
             event.get("stage") == stage
             and event.get("event_type") == event_type
@@ -73,17 +80,18 @@ def get_latest_stage_event(stage: str, event_type: str) -> dict[str, Any] | None
             return event
     return None
 
-def event_has_succeeded(batch_id: str | None, stage: str)-> bool:
+
+def event_has_succeeded(batch_id: str | None, stage: str) -> bool:
     if not batch_id or batch_id == "-":
         return False
-    
+
     events_file = Path(EVENTS_FILES)
     if not events_file.exists():
         return False
 
     with open(EVENTS_FILES, "r", encoding="utf-8") as file:
         lines = [line.strip() for line in file if line.strip()]
-        
+
     for event in reversed(lines):
         try:
             event = json.loads(event)

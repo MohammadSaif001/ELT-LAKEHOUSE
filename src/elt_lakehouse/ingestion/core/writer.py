@@ -39,7 +39,9 @@ def _written_row_count(df: DataFrame, output_path: str) -> int | None:
         if row and row["numOutputRows"] is not None:
             return int(row["numOutputRows"])
     except Exception:
-        logger.debug("Could not read Delta commit metrics for %s", output_path)
+        logger.debug(
+            "Could not read Delta commit metrics for %s", output_path, exc_info=True
+        )
     return None
 
 

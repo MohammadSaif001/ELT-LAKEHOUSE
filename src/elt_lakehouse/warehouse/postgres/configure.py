@@ -20,7 +20,11 @@ POSTGRES_PORT = os.environ.get("POSTGRES_PORT", "5432")
 
 
 def create_postgres_connection(
-    port: str, host: str, user: str, password: str, database: str
+    port: str | None,
+    host: str | None,
+    user: str | None,
+    password: str | None,
+    database: str | None,
 ) -> psycopg.Connection:
     """
     Create a connection to the PostgreSQL database.
@@ -83,11 +87,9 @@ def apply_postgres_schema(
                 logger.info("PostgreSQL SQL file completed: path=%s", sql_file)
         connection.commit()
         logger.info("PostgreSQL setup committed successfully")
-    except Exception as error:
+    except Exception:
         connection.rollback()
-        logger.exception(
-            "PostgreSQL setup failed; transaction rolled back: error=%s", error
-        )
+        logger.exception("PostgreSQL setup failed; transaction rolled back.")
         raise
 
 

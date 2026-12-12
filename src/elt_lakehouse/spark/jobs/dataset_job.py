@@ -4,13 +4,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from elt_lakehouse.generators.customers.build_customers import build_customers
-from elt_lakehouse.generators.geolocation.build_geolocations import (
-    build_geolocations,
-)
-from elt_lakehouse.generators.orders.build_orders import (
-    build_order_items,
-    build_orders,
-)
+from elt_lakehouse.generators.geolocation.build_geolocations import build_geolocations
+from elt_lakehouse.generators.orders.build_orders import build_order_items, build_orders
 from elt_lakehouse.generators.payments.build_payments import build_payments
 from elt_lakehouse.generators.products.build_products import build_products
 from elt_lakehouse.generators.reviews.build_reviews import build_reviews

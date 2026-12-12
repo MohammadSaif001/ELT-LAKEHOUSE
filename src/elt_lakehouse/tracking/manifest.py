@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pyarrow.parquet as pq
 
@@ -56,7 +57,7 @@ def write_manifest(batch_dir: Path, batch_id: str, run_id: str) -> Path:
     return final_path
 
 
-def load_manifest(batch_id: str | None = None) -> dict:
+def load_manifest(batch_id: str | None = None) -> None | Any:
     if batch_id and batch_id != "-":
         path = GENERATED_DIR / batch_id / "_manifest.json"
         if not path.is_file():
@@ -77,3 +78,4 @@ def load_manifest(batch_id: str | None = None) -> dict:
         raise FileNotFoundError(
             f"No COMPLETED batch manifest found under {GENERATED_DIR}"
         )
+    return None

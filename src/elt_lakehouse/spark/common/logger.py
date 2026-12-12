@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from copy import copy
 from pathlib import Path
 from time import perf_counter
-from typing import Any
+from typing import Any, ClassVar
 
 import yaml
 
@@ -16,7 +16,7 @@ _CONFIG_LOADED = False
 
 
 class ColorFormatter(logging.Formatter):
-    COLORS = {
+    COLORS: ClassVar[dict[int, str]] = {
         logging.INFO: "\x1b[32m",
         logging.WARNING: "\x1b[33m",
         logging.ERROR: "\x1b[31m",

@@ -17,9 +17,7 @@ from elt_lakehouse.generators.base.parallel import (
 )
 from elt_lakehouse.generators.base.pool_manager import load_pool_column
 from elt_lakehouse.generators.orders.order_generator import generate_order
-from elt_lakehouse.generators.orders.order_item_generator import (
-    generate_order_items,
-)
+from elt_lakehouse.generators.orders.order_item_generator import generate_order_items
 from elt_lakehouse.spark.common.logger import get_logger
 
 logger = get_logger(__name__)

@@ -11,12 +11,12 @@ logger = get_logger(__name__)
 
 load_dotenv()
 
-SMTP_SERVER = "smtp.gmail.com"
-SMTP_PORT = 587
+SMTP_SERVER: str = "smtp.gmail.com"
+SMTP_PORT: int = 587
 
-EMAIL_ADDRESS = os.getenv("EMAIL_ADDRESS")
-EMAIL_PASSWORD = os.getenv("EMAIL_PASSWORD")
-RECIPIENT_EMAIL = os.getenv("RECIPIENT_EMAIL")
+EMAIL_ADDRESS: str = os.environ["EMAIL_ADDRESS"]
+EMAIL_PASSWORD: str = os.environ["EMAIL_PASSWORD"]
+RECIPIENT_EMAIL: str = os.environ["RECIPIENT_EMAIL"]
 
 
 def email_configured() -> bool:

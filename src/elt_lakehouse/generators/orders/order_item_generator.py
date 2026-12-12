@@ -1,3 +1,6 @@
+from collections.abc import Sequence
+from typing import Any
+
 from elt_lakehouse.spark.common.logger import get_logger
 
 logger = get_logger(__name__)
@@ -9,6 +12,8 @@ from elt_lakehouse.generators.base.distribution_loader import (
     weighted_choice,
 )
 from elt_lakehouse.generators.base.pool_manager import load_pool_column
+
+PoolEntry = dict[str, Any] | str
 
 # Price statistics
 PRICE_STATS = load_distribution("order_price_stats.json")
@@ -100,7 +105,7 @@ def freight_value_generator() -> float:
     return round(max(0.0, freight), 2)
 
 
-def get_product(products: list[dict] | None = None):
+def get_product(products: Sequence[PoolEntry] | None = None) -> PoolEntry:
     logger.debug("Selecting product for order item")
     pool = products if products is not None else get_product_pool()
     return random.choice(pool)
@@ -110,9 +115,9 @@ def generate_order_item(
     order_id: str,
     order_item_id: int,
     purchase_timestamp: datetime,
-    products: list[dict] | None = None,
-    sellers: list[dict] | None = None,
-    product: dict | str | None = None,
+    products: Sequence[PoolEntry] | None = None,
+    sellers: Sequence[PoolEntry] | None = None,
+    product: PoolEntry | None = None,
 ) -> dict:
     logger.debug("Generating order-item record")
     """
@@ -144,8 +149,8 @@ def generate_order_item(
 def generate_order_items(
     order_id: str,
     purchase_timestamp: datetime,
-    products: list[dict] | None = None,
-    sellers: list[dict] | None = None,
+    products: Sequence[PoolEntry] | None = None,
+    sellers: Sequence[PoolEntry] | None = None,
 ) -> list[dict]:
     """
     Generates all order items belonging
@@ -155,8 +160,10 @@ def generate_order_items(
     num_items = int(weighted_choice(ITEMS_PER_ORDER_DIST))
     logger.debug("Generating order-item records: count=%d", num_items)
 
-    product_pool = products if products is not None else get_product_pool()
-    selected_products: list[dict] = random.sample(
+    product_pool: Sequence[PoolEntry] = (
+        products if products is not None else get_product_pool()
+    )
+    selected_products: list[PoolEntry] = random.sample(
         product_pool,
         k=min(num_items, len(product_pool)),
     )
