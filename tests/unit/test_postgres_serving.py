@@ -85,13 +85,32 @@ def test_write_postgres_requires_password(monkeypatch):
 @pytest.fixture
 def fake_io(monkeypatch):
     calls = []
+    fake_conn = MagicMock()
+    fake_conn.__enter__.return_value = fake_conn
+    fake_conn.__exit__.return_value = False
+
+    monkeypatch.setattr(pw, "_open_psycopg_connection", lambda: fake_conn)
+    monkeypatch.setattr(pw, "_ensure_audit_table", lambda conn, schema: None)
+    monkeypatch.setattr(
+        pw,
+        "_prepare_staging_table",
+        lambda conn, schema, table_name, staging_table: calls.append(
+            ("stage", table_name, staging_table)
+        ),
+    )
+    monkeypatch.setattr(
+        pw,
+        "_merge_staging_into_target",
+        lambda conn, schema, table_name, staging_table, columns, pk_cols, *, source_rows, tracking: (
+            calls.append(("merge", table_name, staging_table, pk_cols)) or source_rows
+        ),
+    )
     monkeypatch.setattr(
         pw, "read_delta", lambda spark, path: calls.append(("read", path)) or _df(5)
     )
     monkeypatch.setattr(
         pw, "write_postgres", lambda df, table, **kw: calls.append(("write", table, kw))
     )
-    monkeypatch.setattr(pw, "postgres_row_count", lambda spark, table, schema: 5)
     monkeypatch.setattr(pw, "missing_tables", lambda spark, tables, schema: [])
     return calls
 
@@ -99,26 +118,31 @@ def fake_io(monkeypatch):
 def test_publish_table_reads_delta_and_verifies(fake_io):
     assert pw.publish_table(MagicMock(), "dim_seller") == 5
     assert fake_io[0][0] == "read" and fake_io[0][1].endswith("dim_seller")
-    assert fake_io[1][2]["truncate"] is True
+    assert fake_io[1] == ("stage", "dim_seller", "dim_seller__staging")
+    assert fake_io[2][0] == "write"
+    assert fake_io[2][1] == "dim_seller__staging"
+    assert fake_io[2][2]["mode"] == "append"
+    assert fake_io[2][2]["truncate"] is False
+    assert fake_io[3] == ("merge", "dim_seller", "dim_seller__staging", ["seller_key"])
 
 
 def test_publish_table_row_count_mismatch_raises(fake_io, monkeypatch):
-    monkeypatch.setattr(pw, "postgres_row_count", lambda *a, **k: 4)
+    monkeypatch.setattr(pw, "_merge_staging_into_target", lambda *a, **k: 4)
     with pytest.raises(RuntimeError, match="mismatch"):
         pw.publish_table(MagicMock(), "dim_seller")
 
 
 def test_publish_gold_dimensions_before_facts(fake_io):
     result = pw.publish_gold_tables(MagicMock())
-    written = [c[1] for c in fake_io if c[0] == "write"]
-    assert written == list(result)
-    assert written.index("dim_customer") < written.index("fact_orders")
-    assert len(written) == 9
+    merged = [c[1] for c in fake_io if c[0] == "merge"]
+    assert merged == list(result)
+    assert merged.index("dim_customer") < merged.index("fact_orders")
+    assert len(merged) == 9
 
 
 def test_publish_gold_attempts_all_then_reports_failures(fake_io, monkeypatch):
     def flaky(df, table, **kw):
-        if table == "dim_date":
+        if table == "dim_date__staging":
             raise ConnectionError("db down")
         fake_io.append(("write", table, kw))
 
@@ -129,7 +153,9 @@ def test_publish_gold_attempts_all_then_reports_failures(fake_io, monkeypatch):
 
 
 def test_publish_gold_only_and_unknown(fake_io):
-    assert list(pw.publish_gold_tables(MagicMock(), only=["fact_orders"])) == ["fact_orders"]
+    assert list(pw.publish_gold_tables(MagicMock(), only=["fact_orders"])) == [
+        "fact_orders"
+    ]
     with pytest.raises(ValueError):
         pw.publish_gold_tables(MagicMock(), only=["nope"])
 

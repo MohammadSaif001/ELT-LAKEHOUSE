@@ -13,4 +13,9 @@ models:
   elt_lakehouse_gold:
     +file_format: "{{ env_var('DBT_FILE_FORMAT', 'delta') }}"
 
+vars:
+  run_id: "-"
+  batch_id: "-"
+  execution_id: "-"
+
 

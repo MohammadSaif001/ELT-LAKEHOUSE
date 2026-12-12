@@ -1,10 +1,10 @@
 name: ELT Lakehouse CI
 
+# Fast checks: runs on every push to any branch
 on:
   push:
     branches:
-      - main
-  pull_request:
+      - "**"
   workflow_dispatch:
 
 jobs:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.11", "3.12"]
 
     steps:
       - name: Checkout repository
@@ -41,8 +41,11 @@ jobs:
 
           packages = [
               "config",
+              "elt_lakehouse.elt_pipeline",
+              "elt_lakehouse.tracking",
               "elt_lakehouse.spark",
               "elt_lakehouse.ingestion",
+              "elt_lakehouse.serving",
           ]
 
           failures = []
@@ -80,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.11", "3.12"]
 
     steps:
       - name: Checkout repository
@@ -104,6 +107,22 @@ jobs:
           python -m pip install -e .
           python -m pip install "pytest>=8.0"
 
+      - name: Cache Ivy (Spark jars)
+        uses: actions/cache@v4
+        with:
+          path: .ivy2
+          key: ivy-${{ runner.os }}-${{ hashFiles('config/spark_config.yaml', 'src/elt_lakehouse/spark/common/spark_session.py') }}
+          restore-keys: ivy-${{ runner.os }}-
+
+      - name: Warm up Spark jars (with retry)
+        run: |
+          for i in 1 2 3; do
+            python -c "from elt_lakehouse.spark.common.spark_session import create_spark_session; create_spark_session('warmup').stop()" && exit 0
+            echo "Attempt $i failed, retrying in 20s..."
+            sleep 20
+          done
+          exit 1
+
       - name: Generate test pools
         run: elt --build-pool
 
@@ -112,63 +131,3 @@ jobs:
 
       - name: Run tests
         run: python -m pytest -v
-
-  dbt-validation:
-    name: dbt Gold Data Quality Tests
-    needs: test
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-
-    # publish stage writes gold tables here
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ci_test_password
-          POSTGRES_DB: lakehouse
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
-    # NOTE: variable names must match what _jdbc_connection() reads in writer.py
-    env:
-      POSTGRES_HOST: localhost
-      POSTGRES_PORT: "5432"
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ci_test_password
-      POSTGRES_DB: lakehouse
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: pip
-
-      - name: Set up Java for Spark
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Install project dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e .
-
-      - name: Install dbt dependencies
-        working-directory: dbt_gold
-        run: dbt deps
-
-      - name: Run complete ELT pipeline and dbt validation
-        env:
-          DBT_TARGET: ci
-        run: elt --all

@@ -1,7 +1,6 @@
-"""Build the dbt Gold layer from the project's Silver Delta tables."""
-
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -12,6 +11,11 @@ import yaml
 from elt_lakehouse.config.config_loader import load_yaml
 from elt_lakehouse.spark.common.logger import get_logger, log_duration
 from elt_lakehouse.spark.common.paths import PROJECT_ROOT
+from elt_lakehouse.tracking.context import (
+    bind_context,
+    get_context,
+    get_latest_stage_event,
+)
 
 logger = get_logger(__name__)
 CONFIG = load_yaml("gold_dbt_config.yaml")
@@ -36,6 +40,50 @@ logger.info(
 def _sql_literal(value: str) -> str:
     """Escape a string for use as a Spark SQL string literal."""
     return "'" + value.replace("'", "''") + "'"
+
+
+def _resolve_gold_batch_id() -> str:
+    ctx_batch = get_context().get("batch_id")
+    if ctx_batch and ctx_batch != "-":
+        return ctx_batch
+
+    for stage in ("silver", "dataset"):
+        event = get_latest_stage_event(stage=stage, event_type="STAGE_SUCCEEDED")
+        if isinstance(event, dict):
+            batch_id = event.get("batch_id")
+            if batch_id and batch_id != "-":
+                bind_context(batch_id=batch_id)
+                return batch_id
+    return "-"
+
+
+def _build_tracking_payload(batch_id: str) -> dict[str, str]:
+    ctx = get_context()
+    return {
+        "run_id": ctx.get("run_id", "-"),
+        "batch_id": batch_id,
+        "execution_id": ctx.get("execution_id", "-"),
+    }
+
+
+def _log_dbt_summary(result: object) -> None:
+    run_results = getattr(getattr(result, "result", None), "run_results", None)
+    if not run_results:
+        return
+
+    counts: dict[str, dict[str, int]] = {}
+
+    for item in run_results:
+        node = getattr(item, "node", None)
+        resource_type = getattr(node, "resource_type", "unknown")
+        getattr(item, "status", None)
+        status = str(getattr(item, "status", "unknown"))
+        counts.setdefault(resource_type, {})
+        counts[resource_type][status] = counts[resource_type].get(status, 0) + 1
+    logger.info(
+        "dbt run summary: %s",
+        json.dumps(counts, indent=2, sort_keys=True),
+    )
 
 
 def _register_silver_tables(spark) -> None:
@@ -122,7 +170,10 @@ def _profile_config() -> dict:
     }
 
 
-def _run_dbt() -> None:
+def _run_dbt(tracking_payload: dict[str, str]) -> None:
+    dbt_vars = json.dumps(
+        tracking_payload,
+    )
     with log_duration(
         logger,
         "Running dbt Gold build",
@@ -179,6 +230,8 @@ def _run_dbt() -> None:
                         profile_dir,
                         "--target",
                         _dbt_target(),
+                        "--vars",
+                        dbt_vars,
                     ]
                 )
             finally:
@@ -195,6 +248,7 @@ def _run_dbt() -> None:
         if result is None:
             raise RuntimeError("dbt invocation did not return a result.")
 
+        _log_dbt_summary(result)
         logger.info(
             "dbt invocation completed: success=%s result_type=%s",
             result.success,
@@ -210,20 +264,31 @@ def _run_dbt() -> None:
 
 
 def run_gold_stage() -> None:
-    logger.info("main started")
+    batch_id = _resolve_gold_batch_id()
+    tracking_payload = _build_tracking_payload(batch_id=batch_id)
     os.environ.setdefault("SPARK_LOCAL_IP", SPARK_CONFIG["local_ip"])
     from elt_lakehouse.spark.common.spark_session import create_spark_session
 
     logger.info(
-        "Starting Gold layer build: app_name=%s local_ip=%s",
+        "Starting Gold layer build: app_name=%s local_ip=%s batch_id=%s",
         SPARK_CONFIG["app_name"],
         os.environ["SPARK_LOCAL_IP"],
+        batch_id,
     )
     started = perf_counter()
     spark = create_spark_session(app_name=SPARK_CONFIG["app_name"])
     try:
+        spark.conf.set(
+            "spark.databricks.delta.schema.commitInfo.userMetadata",
+            json.dumps(
+                {
+                    **tracking_payload,
+                    "stage": "gold",
+                }
+            ),
+        )
         _register_silver_tables(spark)
-        _run_dbt()
+        _run_dbt(tracking_payload=tracking_payload)
         logger.info(
             "Gold layer build completed successfully in duration_s=%.2f",
             perf_counter() - started,

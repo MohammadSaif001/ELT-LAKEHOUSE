@@ -72,3 +72,29 @@ def get_latest_stage_event(stage: str, event_type: str) -> dict[str, Any] | None
         ):
             return event
     return None
+
+def event_has_succeeded(batch_id: str | None, stage: str)-> bool:
+    if not batch_id or batch_id == "-":
+        return False
+    
+    events_file = Path(EVENTS_FILES)
+    if not events_file.exists():
+        return False
+
+    with open(EVENTS_FILES, "r", encoding="utf-8") as file:
+        lines = [line.strip() for line in file if line.strip()]
+        
+    for event in reversed(lines):
+        try:
+            event = json.loads(event)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        if (
+            event.get("stage") == stage
+            and event.get("batch_id") == batch_id
+            and event.get("event_type") == "STAGE_SUCCEEDED"
+        ):
+            return True
+    return False

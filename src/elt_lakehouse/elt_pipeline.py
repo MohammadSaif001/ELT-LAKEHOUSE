@@ -11,7 +11,11 @@ from typing import TYPE_CHECKING
 from elt_lakehouse.spark.common.logger import get_logger
 from elt_lakehouse.spark.common.spark_session import create_spark_session
 from elt_lakehouse.spark.utils.memory import monitor_memory
-from elt_lakehouse.tracking.context import bind_context, emit_event
+from elt_lakehouse.tracking.context import (
+    bind_context,
+    emit_event,
+    event_has_succeeded,
+)
 from elt_lakehouse.tracking.ids import IDGenerator
 
 if TYPE_CHECKING:
@@ -172,6 +176,31 @@ class PipelineOrchestrator:
                 return
 
     def _run_stage(self, stage: str, fn: Callable[[], None]) -> None:
+        if (
+            self.batch_id
+            and not getattr(self.args, "replay", False)
+            and event_has_succeeded(
+                batch_id=self.batch_id,
+                stage=stage,
+            )
+        ):
+            bind_context(
+                run_id=self.run_id,
+                batch_id=self.batch_id,
+                execution_id=None,
+                stage=stage,
+            )
+            emit_event(
+                event_type="STAGE_SKIPPED", reason="Batch already processed successeded"
+            )
+            logger.info(
+                "Skipping already-succeeded stage: %s (batch_id=%s). Pass --replay to force.",
+                stage,
+                self.batch_id,
+            )
+            bind_context(execution_id=None, stage="orchestration")
+            return
+
         exec_id = IDGenerator.execution_id(stage)
         bind_context(
             run_id=self.run_id,
@@ -255,6 +284,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=str,
         default=None,
         help="Optional existing batch_id to process or replay.",
+    )
+    parser.add_argument(
+        "--replay",
+        action="store_true",
+        help="Force reprocessing of a batch even if it has already succeeded.",
     )
 
     group = parser.add_mutually_exclusive_group(required=True)
