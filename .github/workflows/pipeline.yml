@@ -19,7 +19,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ci_test_password
-          POSTGRES_DB: lakehouse
+          POSTGRES_DB: elt_lakehouse
         ports:
           - 5432:5432
         options: >-
@@ -35,8 +35,8 @@ jobs:
       POSTGRES_PORT: "5432"
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ci_test_password
-      POSTGRES_DB: lakehouse
-      POSTGRES_DATABASE: lakehouse
+      POSTGRES_DB: elt_lakehouse
+      POSTGRES_DATABASE: elt_lakehouse
 
     steps:
       - name: Checkout repository
