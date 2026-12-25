@@ -91,6 +91,6 @@ sources, schema tests, and custom SQL tests. Gold outputs are written under
 ### Follow-up work
 
 1. Expand model and column descriptions in the catalog and dbt metadata.
-2. Add CI execution for the Gold build in an environment with Spark and Delta.
+2. Keep the Gold build covered by the Spark-enabled pipeline workflow.
 3. Evaluate incremental materializations when production data volume requires
    them.

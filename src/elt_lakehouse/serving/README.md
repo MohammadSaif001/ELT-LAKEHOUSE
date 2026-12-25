@@ -26,8 +26,8 @@ belong to the Gold job and `warehouse/postgres/`.
 
 | Action | Connection variables | Purpose |
 | --- | --- | --- |
-| `--init-db` | `POSTGRES_HOSTNAME`, `POSTGRES_PORT`, `POSTGRES_DATABASE`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Administrator connection for database objects |
-| `--publish` | `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | JDBC writer connection |
+| `--init-db` | `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `POSTGRES_READER_PASSWORD` | Admin connection plus loader/reader role passwords |
+| `--publish` | `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | `gold_loader` JDBC writer connection |
 
 Keep credentials in environment variables or a local `.env` file, never in
 configuration committed to source control.

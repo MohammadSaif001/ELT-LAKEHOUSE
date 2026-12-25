@@ -96,7 +96,7 @@ def _check_log_availability(overview: PipelineOverview) -> HealthCheck:
         "logs/application.log not found — pipeline has not been run in this environment",
         next_step=(
             "Run the pipeline at least once: "
-            "`uv run python3 -m elt_pipeline --run-pipeline`. "
+            "`uv run elt --all`. "
             "The log file is created automatically on first execution."
         ),
     )
@@ -110,7 +110,7 @@ def _check_last_run_outcome(overview: PipelineOverview) -> HealthCheck:
             HEALTH_UNKNOWN,
             "No pipeline start or completion event has been recorded yet.",
             next_step=(
-                "Run the pipeline: `uv run python3 -m elt_pipeline --run-pipeline`. "
+                "Run the pipeline: `uv run elt --all`. "
                 "Once at least one run completes, its status will appear here."
             ),
         )
@@ -223,8 +223,7 @@ def _check_job_failures(overview: PipelineOverview) -> HealthCheck:
             HEALTH_UNKNOWN,
             "No job-level completion or failure evidence is available",
             next_step=(
-                "Run the pipeline to generate job-level log events: "
-                "`uv run python3 -m elt_pipeline --run-pipeline`."
+                "Run the pipeline to generate job-level log events: `uv run elt --all`."
             ),
         )
     return HealthCheck(
@@ -245,10 +244,7 @@ def _check_staleness(overview: PipelineOverview) -> HealthCheck:
             "Data Freshness",
             HEALTH_UNKNOWN,
             "No job has produced output yet, so freshness cannot be evaluated",
-            next_step=(
-                "Run the pipeline to generate output: "
-                "`uv run python3 -m elt_pipeline --run-pipeline`."
-            ),
+            next_step=("Run the pipeline to generate output: `uv run elt --all`."),
         )
 
     latest = max(timestamps)
@@ -264,7 +260,7 @@ def _check_staleness(overview: PipelineOverview) -> HealthCheck:
             next_step=(
                 "If the pipeline runs on a schedule, verify it is still running. "
                 "Otherwise, re-run the pipeline manually: "
-                "`uv run python3 -m elt_pipeline --run-pipeline`."
+                "`uv run elt --all`."
             ),
         )
     return HealthCheck(
@@ -296,10 +292,7 @@ def _check_pipeline_continuity(overview: PipelineOverview) -> HealthCheck:
             HEALTH_UNKNOWN,
             "No layer output detected in any configured storage path. "
             "This reflects storage presence only — not pipeline execution success.",
-            next_step=(
-                "Run the pipeline at least once: "
-                "`uv run python3 -m elt_pipeline --run-pipeline`."
-            ),
+            next_step=("Run the pipeline at least once: `uv run elt --all`."),
         )
     if missing:
         return HealthCheck(

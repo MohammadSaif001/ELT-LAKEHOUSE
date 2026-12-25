@@ -10,7 +10,7 @@ from elt_lakehouse.spark.jobs import silver_job
 @pytest.fixture(scope="session")
 def spark():
     session = create_spark_session("elt-test-suite")
-    session.conf.set("spark.sql.shuffle.partitions", "2")
+    session.conf.set("spark.sql.shuffle.partitions", "1")
     session.conf.set("spark.databricks.delta.retentionDurationCheck.enabled", "false")
     yield session
     session.stop()

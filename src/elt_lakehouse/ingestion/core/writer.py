@@ -6,6 +6,10 @@ from delta.tables import DeltaTable
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
+from elt_lakehouse.config.postgres import (
+    postgres_connection_settings,
+    required_postgres_env,
+)
 from elt_lakehouse.spark.common.logger import get_logger
 from elt_lakehouse.spark.utils.memory import monitor_memory
 from elt_lakehouse.tracking.context import get_context
@@ -25,6 +29,14 @@ SILVER_PRIMARY_KEYS: dict[str, list[str]] = {
     "products_silver": ["product_id"],
     "sellers_silver": ["seller_id"],
 }
+
+SILVER_VERSION_COLUMNS: dict[str, str] = {
+    "orders_silver": "order_purchase_timestamp",
+    "order_items_silver": "shipping_limit_date",
+    "reviews_silver": "review_answer_timestamp",
+}
+
+_DELTA_USER_METADATA_CONF = "spark.databricks.delta.commitInfo.userMetadata"
 
 
 def _written_row_count(df: DataFrame, output_path: str) -> int | None:
@@ -50,7 +62,9 @@ def upsert_silver_table(
     output_path: str,
     primary_keys: list[str],
     spark: SparkSession | None = None,
+    version_column: str | None = None,
 ) -> None:
+    """Upsert validated Silver rows into Delta with commit lineage and stale-write guard."""
     active_spark = spark or df.sparkSession
     ctx = get_context()
     commit_meta = json.dumps(
@@ -70,15 +84,37 @@ def upsert_silver_table(
             .save(output_path)
         )
         return
+
     target = DeltaTable.forPath(active_spark, output_path)
     join_condition = " AND ".join(f"t.{key} = s.{key}" for key in primary_keys)
-    (
-        target.alias("t")
-        .merge(df.alias("s"), join_condition)
-        .whenMatchedUpdateAll()
-        .whenNotMatchedInsertAll()
-        .execute()
-    )
+
+    table_name = os.path.basename(output_path.rstrip("/"))
+    resolved_version_col = version_column or SILVER_VERSION_COLUMNS.get(table_name)
+    update_condition: str | None = None
+    if (
+        resolved_version_col
+        and resolved_version_col in df.columns
+        and resolved_version_col in target.toDF().columns
+    ):
+        update_condition = (
+            f"s.{resolved_version_col} >= t.{resolved_version_col} "
+            f"OR t.{resolved_version_col} IS NULL"
+        )
+
+    previous_meta = active_spark.conf.get(_DELTA_USER_METADATA_CONF, None)
+    active_spark.conf.set(_DELTA_USER_METADATA_CONF, commit_meta)
+    try:
+        merger = target.alias("t").merge(df.alias("s"), join_condition)
+        if update_condition:
+            merger = merger.whenMatchedUpdateAll(condition=update_condition)
+        else:
+            merger = merger.whenMatchedUpdateAll()
+        merger.whenNotMatchedInsertAll().execute()
+    finally:
+        if previous_meta is None:
+            active_spark.conf.unset(_DELTA_USER_METADATA_CONF)
+        else:
+            active_spark.conf.set(_DELTA_USER_METADATA_CONF, previous_meta)
 
 
 # currently using overwrite because we are not using kafka to stream data, so we are not appending data to the delta table.
@@ -169,15 +205,14 @@ def write_delta(
 
 def _jdbc_connection() -> tuple[str, str, str]:
     """Return (jdbc_url, user, password) from environment variables."""
-    host = os.getenv("POSTGRES_HOST", "localhost")
-    port = os.getenv("POSTGRES_PORT", "5432")
-    database = os.getenv("POSTGRES_DB", "elt_lakehouse")
-    user = os.getenv("POSTGRES_USER", "pipeline_writer")
-    password = os.getenv("POSTGRES_PASSWORD")
-    if not password:
-        raise RuntimeError("POSTGRES_PASSWORD environment variable is not set.")
+    endpoint = postgres_connection_settings()
+    user = required_postgres_env("POSTGRES_USER")
+    password = required_postgres_env("POSTGRES_PASSWORD")
     # rewriteBatchedInserts turns batches into multi-row INSERTs (much faster).
-    url = f"jdbc:postgresql://{host}:{port}/{database}?rewriteBatchedInserts=true"
+    url = (
+        f"jdbc:postgresql://{endpoint.host}:{endpoint.port}/{endpoint.database}"
+        "?rewriteBatchedInserts=true"
+    )
     return url, user, password
 
 

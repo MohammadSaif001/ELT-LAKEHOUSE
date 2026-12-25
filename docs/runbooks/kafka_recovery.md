@@ -1,20 +1,19 @@
-# Runbook — Kafka Recovery (Future / Streaming Mode)
+# Runbook — Kafka Recovery (Future Streaming Mode)
 
 | Field        | Value                               |
 |--------------|-------------------------------------|
 | **Severity** | P1 (streaming pipeline halted)       |
 | **Owner**    | Mohammad Saif                       |
-| **Updated**  | 2026-10-16                          |
+| **Updated**  | 2026-12-13                          |
 | **Status**   | Draft — Kafka not yet implemented   |
 
 ---
 
 > [!NOTE]
 > Kafka streaming is a **planned feature** (see [ADR 002](../adr/002_why_kafka.md)).
-> This runbook documents the intended recovery procedures for when the streaming
-> mode is active. The current pipeline is batch-only (Parquet files → Spark).
-> The commands below are future command examples and are not supported by the
-> current `elt_pipeline.py` CLI.
+> This runbook describes the intended recovery procedures for a future streaming
+> deployment. It is not an operational guide for the current batch pipeline,
+> and no `elt` CLI streaming action is currently supported.
 
 ---
 
@@ -81,8 +80,8 @@ kafka-server-start.sh config/kraft/server.properties &
 # Wait for the broker to be ready
 kafka-broker-api-versions.sh --bootstrap-server localhost:9092
 
-# Future action: restart the Spark streaming job after streaming support exists
-uv run python elt_pipeline.py --run-pipeline --mode streaming
+# After streaming support is implemented, restart the streaming entry point.
+# Do not use uv run elt --all to operate Kafka streaming.
 ```
 
 ---
@@ -119,8 +118,8 @@ On restart, it automatically resumes from the last committed offset.
 
 **Fix**:
 ```bash
-# Simply restart — Spark will resume from the checkpoint
-uv run python elt_pipeline.py --run-pipeline --mode streaming
+# Restart the streaming entry point. It will resume from the last
+# committed checkpoint when the future implementation is deployed.
 ```
 
 **If the checkpoint is corrupted**:
@@ -128,7 +127,7 @@ uv run python elt_pipeline.py --run-pipeline --mode streaming
 # WARNING: This will reprocess all messages from the beginning of the topic
 rm -rf checkpoints/
 
-uv run python elt_pipeline.py --run-pipeline --mode streaming
+# Restart the streaming entry point after deleting the checkpoint.
 ```
 
 > [!CAUTION]

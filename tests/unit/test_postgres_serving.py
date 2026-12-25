@@ -59,6 +59,7 @@ def _df(rows=5):
 
 
 def test_write_postgres_truncates_on_overwrite(monkeypatch):
+    monkeypatch.setenv("POSTGRES_USER", "gold_loader")
     monkeypatch.setenv("POSTGRES_PASSWORD", "x")
     df = _df()
     writer.write_postgres(df, "dim_customer", mode="overwrite", schema="gold")
@@ -70,6 +71,7 @@ def test_write_postgres_truncates_on_overwrite(monkeypatch):
 
 
 def test_write_postgres_append_does_not_truncate(monkeypatch):
+    monkeypatch.setenv("POSTGRES_USER", "gold_loader")
     monkeypatch.setenv("POSTGRES_PASSWORD", "x")
     df = _df()
     writer.write_postgres(df, "t", mode="append")
@@ -77,6 +79,7 @@ def test_write_postgres_append_does_not_truncate(monkeypatch):
 
 
 def test_write_postgres_requires_password(monkeypatch):
+    monkeypatch.setenv("POSTGRES_USER", "gold_loader")
     monkeypatch.delenv("POSTGRES_PASSWORD", raising=False)
     with pytest.raises(RuntimeError, match="POSTGRES_PASSWORD"):
         writer.write_postgres(_df(), "t")
@@ -101,8 +104,8 @@ def fake_io(monkeypatch):
     monkeypatch.setattr(
         pw,
         "_merge_staging_into_target",
-        lambda conn, schema, table_name, staging_table, columns, pk_cols, *, source_rows, tracking: (
-            calls.append(("merge", table_name, staging_table, pk_cols)) or source_rows
+        lambda conn, schema, table_name, staging_table, columns,  *, source_rows, tracking: (
+            calls.append(("merge", table_name, staging_table,)) or source_rows
         ),
     )
     monkeypatch.setattr(
@@ -123,7 +126,7 @@ def test_publish_table_reads_delta_and_verifies(fake_io):
     assert fake_io[2][1] == "dim_seller__staging"
     assert fake_io[2][2]["mode"] == "append"
     assert fake_io[2][2]["truncate"] is False
-    assert fake_io[3] == ("merge", "dim_seller", "dim_seller__staging", ["seller_key"])
+    assert fake_io[3] == ("merge", "dim_seller", "dim_seller__staging",)
 
 
 def test_publish_table_row_count_mismatch_raises(fake_io, monkeypatch):
@@ -181,6 +184,7 @@ def test_preflight_checks_only_selected_tables(fake_io, monkeypatch):
 
 
 def test_missing_tables_reports_absent(monkeypatch):
+    monkeypatch.setenv("POSTGRES_USER", "gold_loader")
     monkeypatch.setenv("POSTGRES_PASSWORD", "x")
 
     class _Reader:

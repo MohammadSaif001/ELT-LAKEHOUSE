@@ -1,4 +1,5 @@
 from elt_lakehouse.config.config_loader import load_yaml
+from elt_lakehouse.config.env import env_int_override
 from elt_lakehouse.generators.base.pool_builder import build_pool
 from elt_lakehouse.generators.products.product_generator import generate_product
 from elt_lakehouse.spark.common.logger import get_logger
@@ -20,7 +21,9 @@ def build_product_pool() -> int:
     try:
         if POOL_CONFIG is None:
             raise ValueError("Generator config must define pool_sizes or pool_size")
-        product_pool_size = int(POOL_CONFIG["products"])
+        product_pool_size = env_int_override(
+            "GENERATOR_PRODUCTS", int(POOL_CONFIG["products"])
+        )
 
         logger.info("Generating product pool : size=%d ", product_pool_size)
         products = build_pool(

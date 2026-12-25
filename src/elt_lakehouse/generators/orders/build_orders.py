@@ -5,6 +5,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from elt_lakehouse.config.config_loader import load_yaml
+from elt_lakehouse.config.env import env_int_override
 from elt_lakehouse.generators.base.data_saving import write_tables
 from elt_lakehouse.generators.base.parallel import (
     base_seed,
@@ -52,7 +53,7 @@ def _order_chunk(task: tuple[int, int]) -> pa.Table:
 def build_orders(output_dir: str) -> None:
     """Generates order records in parallel chunks and saves them to generated storage."""
     GEN_CONFIG = load_yaml("generator_config.yaml")["dataset_volume"]
-    record_count: int = GEN_CONFIG["orders"]
+    record_count: int = env_int_override("GENERATOR_ORDERS", int(GEN_CONFIG["orders"]))
     output_name: str = "generated_orders_data.parquet"
     started_at: datetime = datetime.now(UTC)
 

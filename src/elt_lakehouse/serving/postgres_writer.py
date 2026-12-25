@@ -25,7 +25,6 @@ GOLD_PRIMARY_KEYS: dict[str, list[str]] = {
     "dim_customer": ["customer_key"],
     "dim_product": ["product_key"],
     "dim_seller": ["seller_key"],
-    "dim_review": ["review_id"],
     "fact_orders": ["order_id"],
     "fact_order_items": ["order_id", "order_item_id"],
     "fact_product": ["product_key", "month"],
@@ -122,39 +121,24 @@ def _merge_staging_into_target(
     table_name: str,
     staging_table: str,
     columns: list[str],
-    pk_cols: list[str],
     *,
     source_rows: int,
     tracking: dict[str, str],
 ) -> int:
-    """Atomically upsert staged rows into the live table, drop staging, and log audit."""
+    """Atomically replace live rows with staged rows, drop staging, and log audit."""
     col_ids = sql.SQL(", ").join(sql.Identifier(c) for c in columns)
-    pk_ids = sql.SQL(", ").join(sql.Identifier(c) for c in pk_cols)
-    update_cols = [c for c in columns if c not in pk_cols]
 
-    conflict_action: sql.Composable
-    if update_cols:
-        set_clause = sql.SQL(", ").join(
-            sql.SQL("{col} = EXCLUDED.{col}").format(col=sql.Identifier(c))
-            for c in update_cols
-        )
-        conflict_action = sql.SQL("DO UPDATE SET {}").format(set_clause)
-    else:
-        conflict_action = sql.SQL("DO NOTHING")
-
-    merge_query = sql.SQL(
-        "INSERT INTO {schema}.{target} ({cols}) "
-        "SELECT {cols} FROM {schema}.{staging} "
-        "ON CONFLICT ({pks}) {action}"
+    truncate_query = sql.SQL("TRUNCATE TABLE {}.{}").format(
+        sql.Identifier(schema), sql.Identifier(table_name)
+    )
+    insert_query = sql.SQL(
+        "INSERT INTO {schema}.{target} ({cols}) SELECT {cols} FROM {schema}.{staging}"
     ).format(
         schema=sql.Identifier(schema),
         target=sql.Identifier(table_name),
         staging=sql.Identifier(staging_table),
         cols=col_ids,
-        pks=pk_ids,
-        action=conflict_action,
     )
-
     count_query = sql.SQL("SELECT COUNT(*) FROM {}.{}").format(
         sql.Identifier(schema), sql.Identifier(table_name)
     )
@@ -168,7 +152,8 @@ def _merge_staging_into_target(
     ).format(sql.Identifier(schema), sql.Identifier(AUDIT_TABLE_NAME))
 
     with conn.transaction(), conn.cursor() as cur:
-        cur.execute(merge_query)
+        cur.execute(truncate_query)
+        cur.execute(insert_query)
         cur.execute(count_query)
         count_row = cur.fetchone()
         if count_row is None:
@@ -236,7 +221,7 @@ def publish_table(
     num_partitions: int = 4,
     verify: bool = True,
 ) -> int:
-    """Publish one Gold table via staging + atomic ON CONFLICT upsert."""
+    """Publish one Gold table via staging + atomic TRUNCATE and INSERT."""
     if table_name not in GOLD_PRIMARY_KEYS:
         raise ValueError(
             f"No primary key configured in GOLD_PRIMARY_KEYS for '{table_name}'."
@@ -277,19 +262,18 @@ def publish_table(
                 num_partitions=num_partitions,
             )
 
-            # Atomic upsert into live table + drop staging + record audit
+            # Atomically replace live rows, drop staging, and record the audit.
             target_rows = _merge_staging_into_target(
                 active_conn,
                 schema,
                 table_name,
                 staging_table,
                 df.columns,
-                pk_cols,
                 source_rows=source_rows,
                 tracking=tracking,
             )
 
-            if verify and target_rows < source_rows:
+            if verify and target_rows != source_rows:
                 raise RuntimeError(
                     f"Row count mismatch for {schema}.{table_name}: "
                     f"delta={source_rows} postgres={target_rows}"

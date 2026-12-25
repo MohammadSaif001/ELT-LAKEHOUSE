@@ -19,6 +19,36 @@ run/stage IDs, binds batch context, and emits lifecycle events.
 | [`report_sender/`](report_sender/) | Parse pipeline logs, render reports, and send email |
 | [`tracking/`](tracking/) | Run/batch context, JSONL lifecycle events, IDs, and batch manifests |
 
+## CLI actions and options
+
+Run all commands from the repository root:
+
+| Action | Purpose |
+| --- | --- |
+| `--init-data` | Download source data and build profiling metadata |
+| `--init-db` | Initialize PostgreSQL roles, schema, tables, and indexes |
+| `--build-pool` | Generate reusable customer, customer-location, product, and seller pools |
+| `--build-dataset` | Build the synthetic batch datasets |
+| `--bronze` | Run Bronze ingestion |
+| `--silver` | Run Silver processing |
+| `--gold` | Run the Gold dbt build |
+| `--publish` | Publish Gold tables to PostgreSQL |
+| `--all` | Run pool, dataset, Bronze, Silver, and Gold in dependency order; PostgreSQL publishing is separate |
+| `--dashboard` | Start the monitoring dashboard |
+| `--test` | Run the test suite |
+
+Exactly one action is required. Add `--send-report` to email the pipeline
+report, `--run-id <id>` to use an external run ID, or `--batch-id <id>` to
+select an existing batch. Use `--replay` to force reprocessing even if that
+batch already succeeded. For `--bronze` and `--silver`, replay continues
+through downstream data stages up to Gold.
+
+```bash
+uv run elt --all --send-report
+uv run elt --bronze --batch-id <batch_id>
+uv run elt --silver --batch-id <batch_id> --replay
+```
+
 ## Development notes
 
 Shared paths and logging helpers live under `spark/common/`. Keep command

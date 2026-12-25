@@ -1,25 +1,25 @@
 -- ELT Lakehouse Postgres Warehouse Setup Script
 -- This script creates the roles and gold schema required by the ELT Lakehouse.
 
--- Create the roles used by the ELT Lakehouse if they do not already exist.
--- The role passwords are only applied when a role is first created.
+-- Create the non-login schema owner. Login roles and their passwords are
+-- provisioned and rotated by configure.py from environment variables.
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gold_owner') THEN
         CREATE ROLE gold_owner NOLOGIN;
     END IF;
-    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gold_loader') THEN
-        CREATE ROLE gold_loader LOGIN PASSWORD 'Load3rP@ssw0rd';
-    END IF;
-    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gold_reader') THEN
-        CREATE ROLE gold_reader LOGIN PASSWORD 'R3ad0nlyP@ssw0rd';
-    END IF;
 END
 $$;
 
 -- Grant database connection access to the loader and reader roles.
-GRANT CONNECT ON DATABASE elt_lakehouse
-    TO gold_loader, gold_reader;
+DO $$
+BEGIN
+    EXECUTE format(
+        'GRANT CONNECT ON DATABASE %I TO gold_loader, gold_reader;',
+        current_database()
+    );
+END
+$$;
 
 -- Create the gold schema and assign ownership to gold_owner.
 CREATE SCHEMA IF NOT EXISTS gold AUTHORIZATION gold_owner;

@@ -1,8 +1,8 @@
 # Data contracts
 
 The JSON schemas in this directory define the expected fields and types for the
-eight Olist-style datasets. Bronze and Silver use them when resolving schemas,
-casting values, and validating required fields.
+eight Olist-style datasets. Silver uses them to cast and validate incoming
+Bronze records; Bronze ingests the generated Parquet files into Delta.
 
 | Dataset | Contract |
 | --- | --- |

@@ -9,7 +9,7 @@ downstream serving.
 Gold models are implemented in [`dbt_gold/`](../dbt_gold/) and built with:
 
 ```bash
-uv run python scripts/run_gold_dbt.py
+uv run elt --gold
 ```
 
 The build reads validated Silver Delta tables and writes Gold Delta tables

@@ -1,8 +1,9 @@
 # Entity metadata
 
-[`entities.yaml`](entities.yaml) is the static control manifest for the local
-Bronze and Silver pipeline. The loader validates it at runtime before building
-a stage execution plan.
+[`entities.yaml`](entities.yaml) is a reference manifest describing the local
+Bronze and Silver entities, contracts, paths, and handler names. It is not
+currently loaded by the runtime; entity dispatch is implemented in the job and
+ingestion modules.
 
 ## What the manifest defines
 
@@ -27,6 +28,6 @@ a stage execution plan.
 6. Treat `version` as the manifest format version. Update loader/version
    handling together when changing the structure.
 
-The loader rejects unsupported versions, missing contracts, invalid keys or
-paths, unknown stages, and unregistered handlers. Checkpoints, pipeline state,
-and watermarks are mutable runtime data and do not belong in this manifest.
+The manifest is documentation/configuration context, not a runtime validation
+boundary. Checkpoints, pipeline state, and watermarks are mutable runtime data
+and do not belong in this manifest.

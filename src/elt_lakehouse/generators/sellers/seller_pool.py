@@ -1,4 +1,5 @@
 from elt_lakehouse.config.config_loader import load_yaml
+from elt_lakehouse.config.env import env_int_override
 from elt_lakehouse.generators.base.pool_builder import build_pool
 from elt_lakehouse.generators.sellers.seller_generator import generate_seller
 from elt_lakehouse.spark.common.logger import get_logger
@@ -22,7 +23,9 @@ def build_seller_pool() -> int:
     try:
         if POOL_CONFIG is None:
             raise ValueError("Generator config must define pool_sizes or pool_size")
-        seller_pool_size = int(POOL_CONFIG["sellers"])
+        seller_pool_size = env_int_override(
+            "GENERATOR_SELLERS", int(POOL_CONFIG["sellers"])
+        )
         logger.info("Generating seller pool: size=%d", seller_pool_size)
         sellers = build_pool(
             generator_function=generate_seller,

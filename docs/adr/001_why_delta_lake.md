@@ -77,4 +77,5 @@ Gold    → Delta tables     (dbt-modeled, aggregated, business-ready)
   are applied in the shared `create_spark_session()` helper.
 - Bronze and Silver writes use the shared Delta writer with the configured
   output paths.
-- Quarantine writes use `mode="append"` so historical bad rows are preserved.
+- Quarantine writes replace the active batch's rows while preserving other
+  batches in the Delta table.

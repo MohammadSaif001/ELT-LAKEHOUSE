@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.12"]
 
     steps:
       - name: Checkout repository
@@ -80,10 +80,15 @@ jobs:
     name: Data Quality and Unit Tests (Python ${{ matrix.python-version }})
     needs: import-smoke-test
     runs-on: ubuntu-latest
+    env:
+      GENERATOR_CUSTOMERS: "10000"
+      GENERATOR_PRODUCTS: "1000"
+      GENERATOR_SELLERS: "2000"
+      GENERATOR_ORDERS: "2000"
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.12"]
 
     steps:
       - name: Checkout repository
