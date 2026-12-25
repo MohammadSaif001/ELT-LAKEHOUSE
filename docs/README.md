@@ -25,9 +25,7 @@ the repository; dated plans are historical context, not specifications.
    [Kafka recovery draft](runbooks/kafka_recovery.md) only for future design
    reference.
 7. [Test guide](../tests/README.md) — test groups and validation commands.
-8. [Plans](plans/) — dated proposals and status snapshots; check the current
-   README and code before applying any recommendation.
-
+   
 The current local execution-tracking implementation is documented in
 [`src/elt_lakehouse/tracking/README.md`](../src/elt_lakehouse/tracking/README.md).
 

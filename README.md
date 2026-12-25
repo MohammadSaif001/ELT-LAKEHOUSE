@@ -143,7 +143,7 @@ uv run elt --silver --batch-id <batch_id> --replay
 
 ### Default data volume
 
-The default configuration creates pools of 1,000,000 customers, 100,000 products, and 200,000 sellers, and a dataset of 800,000 orders. Lower these values in [config/generator_config.yaml](config/generator_config.yaml) when developing on a smaller machine.
+The default configuration creates pools of 50,000 customers, 5,000 products, and 1,000 sellers, and a dataset of 40,000 orders. Lower these values in [config/generator_config.yaml](config/generator_config.yaml) when developing on a smaller machine.
 
 ## Configuration
 

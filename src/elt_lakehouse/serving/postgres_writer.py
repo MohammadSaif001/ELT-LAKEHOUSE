@@ -227,7 +227,6 @@ def publish_table(
             f"No primary key configured in GOLD_PRIMARY_KEYS for '{table_name}'."
         )
 
-    pk_cols = GOLD_PRIMARY_KEYS[table_name]
     staging_table = f"{table_name}__staging"
     delta_path = Path(gold_dir) / table_name
 

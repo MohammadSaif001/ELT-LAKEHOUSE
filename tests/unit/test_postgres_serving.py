@@ -104,8 +104,15 @@ def fake_io(monkeypatch):
     monkeypatch.setattr(
         pw,
         "_merge_staging_into_target",
-        lambda conn, schema, table_name, staging_table, columns,  *, source_rows, tracking: (
-            calls.append(("merge", table_name, staging_table,)) or source_rows
+        lambda conn, schema, table_name, staging_table, columns, *, source_rows, tracking: (
+            calls.append(
+                (
+                    "merge",
+                    table_name,
+                    staging_table,
+                )
+            )
+            or source_rows
         ),
     )
     monkeypatch.setattr(
@@ -126,7 +133,11 @@ def test_publish_table_reads_delta_and_verifies(fake_io):
     assert fake_io[2][1] == "dim_seller__staging"
     assert fake_io[2][2]["mode"] == "append"
     assert fake_io[2][2]["truncate"] is False
-    assert fake_io[3] == ("merge", "dim_seller", "dim_seller__staging",)
+    assert fake_io[3] == (
+        "merge",
+        "dim_seller",
+        "dim_seller__staging",
+    )
 
 
 def test_publish_table_row_count_mismatch_raises(fake_io, monkeypatch):
