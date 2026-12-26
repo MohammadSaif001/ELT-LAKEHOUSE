@@ -1,7 +1,6 @@
 import json
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 
 import pyarrow.parquet as pq
 
@@ -55,27 +54,3 @@ def write_manifest(batch_dir: Path, batch_id: str, run_id: str) -> Path:
     tmp_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     tmp_path.replace(final_path)
     return final_path
-
-
-def load_manifest(batch_id: str | None = None) -> None | Any:
-    if batch_id and batch_id != "-":
-        path = GENERATED_DIR / batch_id / "_manifest.json"
-        if not path.is_file():
-            raise FileNotFoundError(
-                f"Manifest not found for batch_id={batch_id}: {path}"
-            )
-        return json.loads(path.read_text(encoding="utf-8"))
-
-    manifests = sorted(
-        GENERATED_DIR.glob("batch_*/_manifest.json"),
-        reverse=True,
-    )
-
-    for path in manifests:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if data.get("status") == "COMPLETED":
-            return data
-        raise FileNotFoundError(
-            f"No COMPLETED batch manifest found under {GENERATED_DIR}"
-        )
-    return None

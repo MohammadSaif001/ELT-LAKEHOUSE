@@ -4,40 +4,45 @@
 | ------------ | -------------------------------- |
 | **Severity** | P1 (pipeline completely stopped) |
 | **Owner**    | Mohammad Saif                    |
-| **Updated**  | 2026-10-16                       |
+| **Updated**  | 2026-12-22                       |
 
 ---
 
 ## Overview
 
 This runbook covers diagnosing and recovering from failures in the
-ELT-Lakehouse batch pipeline. The pipeline runs in four sequential stages,
-followed by an optional Gold build and warehouse publishing step:
+ELT-Lakehouse batch pipeline. The `--all` action runs five sequential data
+stages:
 
 ```
-Pool Generation → Dataset Generation → Bronze Ingestion → Silver Processing
-                                                        ↘ Gold → PostgreSQL
+Pool Generation → Dataset Generation → Bronze Ingestion → Silver Processing → Gold
 ```
 
-A failure in any stage aborts all subsequent stages. Add
-`--send-report` when an email report is required on success or failure.
+PostgreSQL publishing is separate and runs with `--publish`. A failure in a
+data stage aborts the remaining stages. Add `--send-report` to send an email
+summary after success or failure.
 
 ---
 
 ## Quick Triage
 
 ```bash
-# Re-run the full batch pipeline and send a report
-uv run python elt_pipeline.py --run-pipeline --send-report
+# Start a new full batch pipeline and send a report
+uv run elt --all --send-report
 
 # Run only a specific stage (useful for partial re-runs)
-uv run python elt_pipeline.py --build-pool
-uv run python elt_pipeline.py --build-dataset
-uv run python elt_pipeline.py --bronze-runner
-uv run python elt_pipeline.py --silver-runner
-uv run python elt_pipeline.py --gold-runner
-uv run python elt_pipeline.py --serve-gold
+uv run elt --build-pool
+uv run elt --build-dataset
+uv run elt --bronze
+uv run elt --silver
+uv run elt --gold
+uv run elt --publish
 ```
+
+To resume an existing batch, pass the same `--batch-id`; already-succeeded
+stages are skipped. Add `--replay` to force the selected stage to run again.
+For `--bronze` and `--silver`, replay also runs downstream data stages through
+Gold.
 
 Inspect the logs while diagnosing a failure:
 
@@ -70,7 +75,7 @@ clone** or after `metadata/` is cleaned up.
 
 ```bash
 mkdir -p metadata/pools
-uv run python elt_pipeline.py --build-pool
+uv run elt --build-pool
 ```
 
 ### Prevention
@@ -107,8 +112,8 @@ A code change altered the pool schema without re-generating the pools.
 
 ```bash
 rm -f metadata/pools/*.parquet
-uv run python elt_pipeline.py --build-pool
-uv run python elt_pipeline.py --build-dataset
+uv run elt --build-pool
+uv run elt --build-dataset
 ```
 
 ### Cause C — Output directory missing
@@ -117,11 +122,9 @@ uv run python elt_pipeline.py --build-dataset
 FileNotFoundError: storage/generated/
 ```
 
-**Fix**:
-
-```bash
-mkdir -p storage/generated
-```
+The dataset job creates `storage/generated/` and its batch directory. Check
+filesystem permissions and available disk space; create the parent manually
+only if the job cannot create it.
 
 ---
 
@@ -130,15 +133,17 @@ mkdir -p storage/generated
 ### Symptom
 
 ```
-ERROR | elt_lakehouse.spark.jobs.bronze_job | Schema validation failed for orders
+ERROR | elt_lakehouse.ingestion.bronze.orders | Order ingestion failed
 AnalysisException: cannot resolve 'seller_id' given input columns
 ```
 
 ### Cause A — Generated Parquet schema drift
 
-The Bronze ingestion scripts (`customers.py`, `orders.py`, etc.)
-have a hardcoded `FILE_NAME` pointing to `storage/generated/*.parquet`.
-If the generator added/removed columns, the Bronze schema contract is broken.
+Each Bronze ingestion module declares the expected Parquet filename. The
+reader resolves it inside the active `storage/generated/<batch_id>/` directory
+(or accepts a direct file path). If the generator output or filename changes,
+Bronze may fail to read it; Silver contract validation may also fail if the
+generated columns no longer match the JSON contract.
 
 **Fix**:
 
@@ -147,16 +152,18 @@ If the generator added/removed columns, the Bronze schema contract is broken.
    ```python
    import pyarrow.parquet as pq
 
-   print(pq.read_schema("storage/generated/generated_orders_data.parquet"))
+   print(pq.read_schema(
+       "storage/generated/<batch_id>/generated_orders_data.parquet"
+   ))
    ```
 
-2. Update the Bronze script's schema contract or the generator to match.
+2. Keep the generator filename, Bronze ingestion module, and Silver contract
+   aligned; update the appropriate code and tests together.
 
 ### Cause B — SparkSession not shared
 
-Bronze and Silver share a SparkSession (passed through `elt_pipeline.py`). If
-Bronze is run standalone with `--bronze-runner`, it creates its own session. This
-is expected behaviour.
+Bronze and Silver share a SparkSession during `--all`. When `--bronze` is run
+standalone, it creates its own session.
 
 ### Cause C — Delta table already locked
 
@@ -164,13 +171,9 @@ is expected behaviour.
 ConcurrentAppendException: Files were added to the root of the table
 ```
 
-**Fix**:
-
-```bash
-# Remove the Delta table and re-run Bronze to recreate it
-rm -rf storage/bronze/orders_delta/
-uv run python elt_pipeline.py --bronze-runner
-```
+Stop any other process writing to the same Delta table, then retry with the
+same batch ID. `--bronze --replay` reruns Bronze, Silver, and Gold; use it only
+when those downstream stages should also be rebuilt.
 
 ---
 
@@ -192,13 +195,12 @@ rows are null in a required column. Check the generated data distribution via
 WARNING | referential_integrity | 0 valid rows after integrity check: orders → customers
 ```
 
-**Cause**: The Silver `customers` table has not been written yet, but `orders`
-tries to join against it.
+**Cause**: Incoming child rows refer to parent keys absent from both the
+current input and the existing Silver table.
 
-**Fix**: Ensure Silver processes entities in dependency order. Check
-[`silver_job.py`](../../src/elt_lakehouse/spark/jobs/silver_job.py) — parents
-(`customers`, `products`, `sellers`) must be written before children
-(`orders`, `order_items`, `payments`, `reviews`).
+**Fix**: Check the batch IDs and generated parent/child data, then inspect
+[`silver_job.py`](../../src/elt_lakehouse/spark/jobs/silver_job.py), which
+checks incoming parent keys together with keys already in Silver.
 
 ### Symptom C — Out of memory
 
@@ -213,7 +215,7 @@ java.lang.OutOfMemoryError: GC overhead limit exceeded
 # driver_memory: 4g → 8g
 # Then clear Spark's local temp directory:
 rm -rf /tmp/spark-*
-uv run python elt_pipeline.py --silver-runner
+uv run elt --silver --batch-id <batch_id> --replay
 ```
 
 ## Stage 5 — Gold Build Failures
@@ -221,19 +223,25 @@ uv run python elt_pipeline.py --silver-runner
 Gold is built separately after Silver completes:
 
 ```bash
-uv run python scripts/run_gold_dbt.py
+uv run elt --gold
 ```
 
 ### Symptom — Missing Silver Delta table
 
-The Gold job reports the Silver table paths that are missing. Run the Bronze
-and Silver stages first, then retry the Gold build:
+The Gold job reports the Silver table paths that are missing. If Bronze data
+is present but Silver is incomplete, rerun Silver and Gold for the same batch:
 
 ```bash
-uv run python elt_pipeline.py --bronze-runner
-uv run python elt_pipeline.py --silver-runner
-uv run python scripts/run_gold_dbt.py
+uv run elt --silver --batch-id <batch_id> --replay
 ```
+
+If Bronze is also missing, run:
+
+```bash
+uv run elt --bronze --batch-id <batch_id> --replay
+```
+
+Replay continues through Silver and Gold.
 
 ### Symptom — dbt profile or adapter error
 
@@ -262,13 +270,12 @@ kill <pid>  # if any stale Spark driver is found
 If the pipeline state is completely corrupted:
 
 ```bash
-# Remove all generated data, pools, and Delta tables
-rm -rf metadata/pools/
+# Remove pools and generated Bronze, Silver, and Gold data
 rm -rf metadata/pools/
 rm -rf storage/generated/ storage/bronze/ storage/silver/ storage/gold/
 
 # Re-run from scratch
-uv run python elt_pipeline.py --run-pipeline --send-report
+uv run elt --all --send-report
 ```
 
 > [!WARNING]
@@ -282,7 +289,6 @@ Before investigating pipeline issues, verify the test suite passes:
 
 ```bash
 uv run pytest tests/ -x -q
-# Expected: 36 passed
 ```
 
 If tests fail, fix them before debugging the pipeline — a test failure usually
@@ -298,4 +304,4 @@ points directly to the broken component.
 | Spark driver logs     | `spark-warehouse/` (local mode)       |
 | Delta transaction log | `storage/<layer>/<table>/_delta_log/` |
 | Pool files            | `metadata/pools/*.parquet`            |
-| Generated data        | `storage/generated/*.parquet`         |
+| Generated data        | `storage/generated/<batch_id>/*.parquet` |

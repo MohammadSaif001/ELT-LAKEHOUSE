@@ -47,14 +47,14 @@ def test_results_keep_task_order_and_match_serial():
 def test_seed_env_makes_run_reproducible(monkeypatch):
     monkeypatch.setenv("GENERATOR_SEED", "123")
     assert parallel.base_seed() == parallel.base_seed() == 123
-    monkeypatch.delenv("GENERATOR_SEED")
+    monkeypatch.delenv("GENERATOR_SEED", raising=False)
     assert parallel.base_seed() != parallel.base_seed()
 
 
 def test_worker_count_env_and_default(monkeypatch):
     monkeypatch.setenv("GENERATOR_WORKERS", "3")
     assert parallel.worker_count() == 3
-    monkeypatch.delenv("GENERATOR_WORKERS")
+    monkeypatch.delenv("GENERATOR_WORKERS", raising=False)
     assert 1 <= parallel.worker_count() <= parallel.MAX_DEFAULT_WORKERS
 
 
@@ -77,6 +77,7 @@ def small_world(tmp_path, monkeypatch):
     pool_manager._pool_loader._column_cache.clear()
     pool_manager._pool_loader._pool_cache.clear()
     monkeypatch.setattr(bo, "ORDER_CHUNK_SIZE", 70)
+    monkeypatch.delenv("GENERATOR_ORDERS", raising=False)
     monkeypatch.setattr(bo, "ITEM_CHUNK_ORDERS", 60)
     monkeypatch.setattr(br, "REVIEW_CHUNK_ORDERS", 60)
     monkeypatch.setattr(

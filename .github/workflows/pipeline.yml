@@ -1,16 +1,33 @@
 name: ELT Lakehouse Pipeline
 
-# Heavy run (Spark + Postgres + dbt): only on main or manual trigger
+# Heavy run (Spark + Postgres + dbt): main pushes are small; nightly and manual runs can use full data
 on:
+  schedule:
+    - cron: "0 3 * * *"
   push:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      full_size:
+        description: "Run the full configured generator volume"
+        required: true
+        default: true
+        type: boolean
 
 jobs:
   dbt-validation:
     name: Gold Serving and dbt Data Quality Tests
     runs-on: ubuntu-latest
+    env:
+      GENERATOR_CUSTOMERS: "10000"
+      GENERATOR_PRODUCTS: "1000"
+      GENERATOR_SELLERS: "2000"
+      GENERATOR_ORDERS: "2000"
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: elt_lakehouse
+      POSTGRES_USER: gold_loader
 
     # Throwaway Postgres for CI only (publish stage writes gold tables here)
     services:
@@ -18,7 +35,7 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ci_test_password
+          POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_ADMIN_PASSWORD }}
           POSTGRES_DB: elt_lakehouse
         ports:
           - 5432:5432
@@ -28,24 +45,43 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
-    # Provide both naming variants used by writer.py (HOST/DB) and configure.py (HOSTNAME/DATABASE)
-    env:
-      POSTGRES_HOST: localhost
-      POSTGRES_HOSTNAME: localhost
-      POSTGRES_PORT: "5432"
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ci_test_password
-      POSTGRES_DB: elt_lakehouse
-      POSTGRES_DATABASE: elt_lakehouse
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Generate temporary application role passwords
+        run: |
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import secrets
+
+          print(f"POSTGRES_PASSWORD={secrets.token_urlsafe(32)}")
+          print(f"POSTGRES_READER_PASSWORD={secrets.token_urlsafe(32)}")
+          PY
+
+      - name: Select generator volume
+        shell: bash
+        run: |
+          full_size=false
+          if [[ "${{ github.event_name }}" == "schedule" ]]; then
+            full_size=true
+          elif [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.full_size }}" == "true" ]]; then
+            full_size=true
+          fi
+
+          if [[ "$full_size" == "true" ]]; then
+            echo "Using full configured generator volume"
+            echo "GENERATOR_CUSTOMERS=" >> "$GITHUB_ENV"
+            echo "GENERATOR_PRODUCTS=" >> "$GITHUB_ENV"
+            echo "GENERATOR_SELLERS=" >> "$GITHUB_ENV"
+            echo "GENERATOR_ORDERS=" >> "$GITHUB_ENV"
+          else
+            echo "Using small CI generator volume"
+          fi
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
           cache: pip
 
       - name: Set up Java for Spark
@@ -76,6 +112,9 @@ jobs:
           exit 1
 
       - name: Initialize PostgreSQL schema and tables
+        env:
+          POSTGRES_ADMIN_USER: postgres
+          POSTGRES_ADMIN_PASSWORD: ${{ secrets.CI_POSTGRES_ADMIN_PASSWORD }}
         run: elt --init-db
 
       - name: Install dbt dependencies
@@ -86,3 +125,6 @@ jobs:
         env:
           DBT_TARGET: ci
         run: elt --all --run-id "github_${{ github.run_id }}"
+
+      - name: Publish Gold tables to PostgreSQL
+        run: elt --publish --run-id "github_${{ github.run_id }}"

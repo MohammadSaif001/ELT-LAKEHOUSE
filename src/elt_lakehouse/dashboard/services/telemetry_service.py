@@ -254,7 +254,7 @@ def build_telemetry(
     overview: PipelineOverview,
     dbt_summary: DbtRunSummary | None,
 ) -> dict[str, Any]:
-    events = log_reader.get_latest_stage_event(project_root)
+    events = log_reader.read_application_log_events(project_root)
     runs = build_runs(events)
     recent = runs[-MAX_RUNS:]
     latest = runs[-1] if runs else None

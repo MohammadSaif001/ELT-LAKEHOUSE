@@ -17,10 +17,18 @@ ingestion, Silver processing, quality checks, and Gold model preparation.
 ## Pipeline behavior
 
 Use `--bronze`, `--silver`, or `--gold` to run a stage; `--all` runs pool and
-dataset generation, Bronze, Silver, Gold, and PostgreSQL publishing.
+dataset generation, Bronze, Silver, and Gold. PostgreSQL publishing is a
+separate `--publish` action.
 Bronze and Silver share a Spark session during `--all`. Bronze writes include
 the active run and batch IDs. Silver merges rows by entity primary keys and
 writes invalid relationship rows to `storage/silver/quarantine/`. The Gold job
 registers Silver Delta tables before invoking dbt.
+
+```bash
+uv run elt --bronze
+uv run elt --silver --batch-id <batch_id>
+uv run elt --gold
+uv run elt --all --send-report
+```
 
 Watermark-driven CDC and incremental source processing remain planned.

@@ -358,7 +358,7 @@ def _stage_window(
     """Start of the time window used to read a stage's events.
 
     Normally this is the start of the latest pipeline run. When the latest run
-    did not touch the stage (for example `--gold-runner` alone), fall back to
+    did not touch the stage (for example `--gold` alone), fall back to
     the stage's own most recent cycle so earlier results are not erased.
     """
     if latest_run_started is None or run_in_progress:
@@ -479,7 +479,7 @@ def _latest_run_timing(
 
 def get_overview(project_root: Path) -> PipelineOverview:
     logger.info("Building pipeline overview: root=%s", project_root)
-    events = log_reader.get_latest_stage_event(project_root)
+    events = log_reader.read_application_log_events(project_root)
     recent_runs = _build_recent_runs(events)
     started, finished, duration = _latest_run_timing(recent_runs)
     latest_run = recent_runs[0] if recent_runs else None

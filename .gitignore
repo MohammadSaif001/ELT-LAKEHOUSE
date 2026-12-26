@@ -1,27 +1,3 @@
-# Generated data and profiling output
-/data/raw/
-/data/profiling/
-/storage/
-
-# Notebooks and binary files
-/notebooks/
-/bin/
-# Generated metadata and pipeline state
-/metadata/pools/
-/metadata/checkpoints/
-/metadata/pipeline_state/
-/metadata/watermarks/
-
-# Local environment and credentials
-/.Elt-lakehouse/
-/.env
-/.env.*
-/.venv/
-
-# Notebook-generated files
-/notebooks/
-*.ipynb
-
 # Python caches and build artifacts
 __pycache__/
 *.py[cod]
@@ -34,42 +10,65 @@ htmlcov/
 build/
 dist/
 
+# Local environments and credentials
+/.Elt-lakehouse/
+/.env
+/.env.*
+/.venv/
+
+# Generated source data and pipeline output
+/data/raw/
+# Ignore newly generated profiles; existing tracked profiles remain in version control.
+/data/profiling/
+/storage/
+
+# Generated metadata and pipeline state
+/metadata/pools/
+/metadata/checkpoints/
+/metadata/pipeline_state/
+/metadata/watermarks/
+
+# dbt-generated artifacts
+dbt_gold/target/
+dbt_packages/
+
+# Local notebooks
+/notebooks/
+*.ipynb
+
+# Local tools and vendored assets
+/bin/
+/lib/
+
+# Logs and generated reports
+**/logs/
+ram_report.csv
+
 # IDE and editor files
 .vscode/
 .idea/
 
-# OS and temporary editor files
+# OS and editor temporary files
 .DS_Store
 *.swp
 *.swo
 
-# Logs and generated tool output
-**/logs/
-dbt_gold/target/
-dbt_packages/
-/lib/
-/visual/
-/.ivy2/
-ram_report.csv
+# Visual assets
+visual/
 
-# Patch files
-*.diff
+# Local Ivy cache
+.ivy2/
+
+# Local sample project
+/jaffle_shop/
 
 # Databricks local state
 /.databricks/
 
-# Visual and ram report files
-visual/
-.ivy2/
-ram_report.csv
+# Patch files
+*.diff
 
-# Jaffle generated files
-/jaffle_shop/
-
-# Plans
-docs/plans/
-
-# Temporary and Backup files
+# Temporary and backup files
 *.tmp
 *.bak
 *.save

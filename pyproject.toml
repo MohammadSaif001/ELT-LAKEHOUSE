@@ -45,6 +45,8 @@ dev = [
     "pyflakes>=4.1.0",
     "pytest>=8.0",
     "types-pyyaml>=6.0.12.20261206",
+    "coverage>=7.18.0",
+    "pylint>=4.2.0",
 ]
 
 [tool.setuptools.package-data]

@@ -21,6 +21,8 @@ logger = get_logger(__name__)
 
 DASHBOARD_HOST: str = "127.0.0.1"
 DASHBOARD_PORT: str = "5000"
+STAGE_ORDER: list[str] = ["bronze", "silver", "gold"]
+
 ACTIONS: list[tuple[str, str]] = [
     ("init_data", "Download the source dataset and build profiling metadata."),
     ("init_db", "Initialize PostgreSQL schema, tables, and indexes (run once)."),
@@ -115,14 +117,13 @@ class PipelineOrchestrator:
         )
 
     def _run_full_pipeline(self) -> None:
-        """Run all stages in order: pool -> dataset -> bronze -> silver -> gold -> publish."""
+        """Run all data stages in order: pool -> dataset -> bronze -> silver -> gold."""
         self._run_pool_stage()
         self._run_dataset_stage()
         self._run_bronze_stage()
         self._run_silver_stage()
         self._stop_spark()  # Free Spark memory before running dbt Gold
         self._run_gold_stage()
-        self._run_publish_stage()
 
     def _launch_dashboard(self) -> None:
         webbrowser.open(f"http://{DASHBOARD_HOST}:{DASHBOARD_PORT}")
@@ -151,6 +152,18 @@ class PipelineOrchestrator:
         except Exception:
             logger.exception("Failed to send pipeline report via email.")
 
+    def _run_from_stage(self, start: str) -> None:
+        runners: dict[str, Callable[[], None]] = {
+            "bronze": self._run_bronze_stage,
+            "silver": self._run_silver_stage,
+            "gold": self._run_gold_stage,
+            "publish": self._run_publish_stage,
+        }
+        for stage in STAGE_ORDER[STAGE_ORDER.index(start) :]:
+            if stage == "gold":
+                self._stop_spark()
+            runners[stage]()
+
     def _dispatch_action(self) -> None:
         handlers: dict[str, Callable[[], None]] = {
             "init_data": self._initialize_source_data,
@@ -167,9 +180,13 @@ class PipelineOrchestrator:
         }
 
         for flag, handler in handlers.items():
-            if getattr(self.args, flag):
+            if not getattr(self.args, flag):
+                continue
+            if getattr(self.args, "replay", False) and flag in STAGE_ORDER:
+                self._run_from_stage(start=flag)
+            else:
                 handler()
-                return
+            return
 
     def _run_stage(self, stage: str, fn: Callable[[], object]) -> None:
         if (

@@ -64,7 +64,7 @@ def emit_event(event_type: str, **fields: Any) -> None:
 
 def get_latest_stage_event(stage: str, event_type: str) -> dict[str, Any] | None:
     if not EVENTS_FILES.is_file():
-        raise FileNotFoundError(f"Events file not found: {EVENTS_FILES}")
+        return None
 
     with open(EVENTS_FILES, "r", encoding="utf-8") as file:
         lines = [json.loads(line) for line in file if line.strip()]

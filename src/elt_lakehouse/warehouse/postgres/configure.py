@@ -1,36 +1,32 @@
-import os
 from pathlib import Path
 
-import dotenv
 import psycopg
+from dotenv import load_dotenv
+from psycopg import sql
 
-dotenv.load_dotenv()
-
+from elt_lakehouse.config.postgres import (
+    postgres_connection_settings,
+    required_postgres_env,
+)
 from elt_lakehouse.spark.common.logger import get_logger
 from elt_lakehouse.spark.common.paths import POSTGRES_DIR
 
 logger = get_logger(__name__)
-
-
-POSTGRES_DATABASE = os.getenv("POSTGRES_DATABASE")
-POSTGRES_HOSTNAME = os.getenv("POSTGRES_HOSTNAME")
-POSTGRES_USER = os.getenv("POSTGRES_USER")
-POSTGRES_PASSWORD = os.environ.get("POSTGRES_PASSWORD")
-POSTGRES_PORT = os.environ.get("POSTGRES_PORT", "5432")
+load_dotenv()
 
 
 def create_postgres_connection(
-    port: str | None,
-    host: str | None,
-    user: str | None,
-    password: str | None,
-    database: str | None,
+    port: str,
+    host: str,
+    user: str,
+    password: str,
+    database: str,
 ) -> psycopg.Connection:
     """
     Create a connection to the PostgreSQL database.
 
     Args:
-        port (int): The port number for the PostgreSQL server.
+        port (str): The port number for the PostgreSQL server.
         host (str): The hostname or IP address of the PostgreSQL server.
         user (str): The username to connect to the PostgreSQL server.
         password (str): The password for the specified user.
@@ -93,23 +89,51 @@ def apply_postgres_schema(
         raise
 
 
+def configure_login_role(
+    connection: psycopg.Connection, role_name: str, password: str
+) -> None:
+    """Create or rotate an application login role using a safely quoted password."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role_name,))
+        role_exists = cursor.fetchone() is not None
+        operation = "ALTER" if role_exists else "CREATE"
+        statement = sql.SQL("{} ROLE {} LOGIN PASSWORD {}").format(
+            sql.SQL(operation),
+            sql.Identifier(role_name),
+            sql.Literal(password),
+        )
+        cursor.execute(statement)
+
+
 def configure_postgres_from_environment() -> None:
     """
     Configure PostgreSQL using environment-based connection parameters.
     """
+    endpoint = postgres_connection_settings()
     sql_files = [
         POSTGRES_DIR / "setup.sql",
         POSTGRES_DIR / "create_tables.sql",
         POSTGRES_DIR / "create_indexes.sql",
+        POSTGRES_DIR / "grants.sql",
     ]
 
     with create_postgres_connection(
-        port=POSTGRES_PORT,
-        host=POSTGRES_HOSTNAME,
-        user=POSTGRES_USER,
-        password=POSTGRES_PASSWORD,
-        database=POSTGRES_DATABASE,
+        port=endpoint.port,
+        host=endpoint.host,
+        user=required_postgres_env("POSTGRES_ADMIN_USER"),
+        password=required_postgres_env("POSTGRES_ADMIN_PASSWORD"),
+        database=endpoint.database,
     ) as connection:
+        configure_login_role(
+            connection,
+            "gold_loader",
+            required_postgres_env("POSTGRES_PASSWORD"),
+        )
+        configure_login_role(
+            connection,
+            "gold_reader",
+            required_postgres_env("POSTGRES_READER_PASSWORD"),
+        )
         apply_postgres_schema(connection=connection, sql_files=sql_files)
 
 

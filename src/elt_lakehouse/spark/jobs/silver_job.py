@@ -217,10 +217,11 @@ def run_silver_processing(spark=None) -> None:
         for name, df in silver_outputs.items():
             output_path = str(SILVER_DIR / name)
             primary_keys = SILVER_PRIMARY_KEYS.get(name, [])
-            if isinstance(df, DataFrame) and df.rdd.isEmpty():
+            if isinstance(df, DataFrame) and df.isEmpty():
                 logger.warning(
                     f"Silver DataFrame for {name} is empty; skipping write to {output_path}"
                 )
+                continue
             if primary_keys:
                 upsert_silver_table(df, output_path, primary_keys)
             else:

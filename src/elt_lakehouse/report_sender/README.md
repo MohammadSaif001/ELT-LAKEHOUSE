@@ -26,5 +26,8 @@ or a local `.env` file. `EMAIL_PASSWORD` should be a Gmail app password. Email
 delivery uses SMTP with STARTTLS; if credentials are missing, the report is
 skipped with a warning. Never commit credentials or `.env` files.
 
+`--send-report` can be combined with any action. Use `--run-id <id>` to attach
+an external run identifier to report and tracking output.
+
 The report parser still reads log messages; migration to the structured
 tracking-event file is planned.

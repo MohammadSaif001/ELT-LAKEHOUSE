@@ -14,9 +14,17 @@ contains bootstrap and Kafka adapters for alternate ingestion paths.
 ## Run Bronze ingestion
 
 From the repository root, use `--bronze` to ingest one batch or `--all` to run
-the full pipeline. Select a generated batch with `--batch-id <id>`. Input files
-are read from `storage/generated/<batch_id>/` and written to
+the data pipeline through Gold. PostgreSQL publishing remains a separate
+`--publish` action. Select a generated batch with `--batch-id <id>`. Input
+files are read from `storage/generated/<batch_id>/` and written to
 `storage/bronze/` with batch/run metadata.
 
-Entity registrations, contracts, paths, and enabled stages are defined in
-[`metadata/entities.yaml`](../../../metadata/entities.yaml).
+```bash
+uv run elt --bronze --batch-id <batch_id>
+uv run elt --bronze --batch-id <batch_id> --replay
+```
+
+[`metadata/entities.yaml`](../../../metadata/entities.yaml) records the
+intended entity registrations, contracts, paths, and stages, but is not
+currently consumed by the runtime. Ingestion dispatch and file-name mappings
+are implemented in `bronze/` and `spark/jobs/`.

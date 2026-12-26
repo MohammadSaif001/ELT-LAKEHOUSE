@@ -18,9 +18,8 @@ Install the project dependencies from the repository root:
 uv sync
 ```
 
-The dashboard's standalone dependency list is also available in
-[`requirement.txt`](requirement.txt), but using `uv sync` is preferred because
-it installs the complete project environment.
+Using `uv sync` is preferred because it installs the complete project
+environment.
 
 ## Run locally
 
@@ -36,6 +35,12 @@ The equivalent module entry point is:
 
 ```bash
 uv run python -m elt_lakehouse.dashboard.app
+```
+
+You can also start the dashboard through the orchestrator:
+
+```bash
+uv run elt --dashboard
 ```
 
 The application resolves the project root from the package location. Run it

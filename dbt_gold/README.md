@@ -12,9 +12,11 @@ Run from the repository root after Bronze and Silver have completed:
 uv run elt --gold
 ```
 
-To run the complete pipeline, including PostgreSQL publishing, use
-`uv run elt --all`. The Gold job registers the Silver tables and creates a
-temporary dbt profile; no permanent local profile is required.
+To run the pipeline through Gold, use `uv run elt --all`. PostgreSQL publishing
+is a separate action: run `uv run elt --publish` after Gold is built. The Gold
+job registers the Silver tables and creates a temporary dbt profile; no
+permanent local profile is required. Use `--batch-id <id>` to associate the
+build with an existing batch and `--replay` to force reprocessing.
 
 The compatibility entry point runs the same Gold job:
 

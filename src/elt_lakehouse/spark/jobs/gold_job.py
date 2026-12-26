@@ -203,9 +203,6 @@ def _run_dbt(tracking_payload: dict[str, str]) -> None:
                 "DBT_PROFILE_NAME": DBT_CONFIG["profile_name"],
                 "DBT_FILE_FORMAT": DBT_CONFIG["file_format"],
                 "DBT_SILVER_SCHEMA": DBT_CONFIG["silver_schema"],
-                "GOLD_LOCATION_ROOT": (PROJECT_ROOT / DBT_CONFIG["gold_location"])
-                .resolve()
-                .as_uri(),
             }
             previous_values = {key: os.environ.get(key) for key in environment}
             os.environ.update(environment)

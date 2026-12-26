@@ -1,6 +1,6 @@
 # ELT Lakehouse
 
-[CI](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FMohammadSaif001%2FELT-LAKEHOUSE%2Factions%2Fworkflows%2Fci.yml)
+[CI](https://github.com/MohammadSaif001/ELT-LAKEHOUSE/actions/workflows/ci.yml)
 
 A batch ELT pipeline that generates synthetic e-commerce data (Olist schema), lands it in a **Bronze → Silver → Gold** Delta Lake, models the Gold layer as a star schema with dbt, publishes it idempotently to PostgreSQL, and surfaces pipeline health in a read-only FastAPI dashboard with optional email reports.
 
@@ -9,7 +9,7 @@ A batch ELT pipeline that generates synthetic e-commerce data (Olist schema), la
 * **Parallel data generation.** Process-based, chunked generators stream Parquet into batch-scoped directories (`storage/generated/<batch_id>/`) with an atomic `_manifest.json` using configurable worker processes to keep memory bounded.
 * **Contract-driven Silver with Delta `MERGE`.** JSON schema contracts drive casting and validation. Valid records upsert into Silver Delta tables by primary key, while invalid rows and referential-integrity failures route to batch-scoped quarantine tables instead of being dropped.
 * **dbt Gold star schema.** Six dimensions and four facts with documented grains, `xxhash64` surrogate keys, and deterministic tiebreakers, validated with dbt relationship, uniqueness, and revenue-reconciliation tests.
-* **Idempotent PostgreSQL serving.** A standalone `--publish` stage loads Gold tables into PostgreSQL via two-phase upserts (Spark JDBC staging table + single-transaction `psycopg` `INSERT ... ON CONFLICT DO UPDATE`), verifies row counts, and records each publish in `gold.pipeline_publish_audit`.
+* **Repeatable PostgreSQL serving.** A standalone `--publish` stage loads Gold tables into PostgreSQL through a Spark JDBC staging table, then atomically replaces each target table's rows with `TRUNCATE` + `INSERT`, verifies row counts, and records each publish in `gold.pipeline_publish_audit`.
 * **End-to-end execution tracking & replay.** Every run binds `run_id`, `batch_id`, and `execution_id` into structured logs (`ContextVar`), Delta commit `userMetadata`, and `metadata/pipeline_state/run_events.jsonl`. Completed stages skip automatically on reruns unless `--replay` is passed.
 * **Pipeline dashboard & email reports.** A read-only FastAPI dashboard shows run status, data quality, storage health, dbt results, and logs, alongside optional multipart text/HTML email summaries.
 
@@ -22,12 +22,12 @@ A batch ELT pipeline that generates synthetic e-commerce data (Olist schema), la
 | Silver layer | Implemented | Contract casting, validation, cumulative RI checks, keyed Delta `MERGE`, and quarantine |
 | Data quality | Implemented | Null, duplicate, freshness, schema, business-rule, and referential-integrity checks |
 | Gold layer (dbt) | Implemented | 6 dimensions and 4 facts under `dbt_gold/`, run with `--gold` |
-| PostgreSQL serving | Implemented | Two-phase JDBC staging + `psycopg` `ON CONFLICT DO UPDATE` + `gold.pipeline_publish_audit` |
+| PostgreSQL serving | Implemented | JDBC staging + transactional `TRUNCATE` / `INSERT` + `gold.pipeline_publish_audit` |
 | Execution tracking | Implemented | `run_id`/`batch_id`/`execution_id` in logs, Delta `userMetadata`, and `run_events.jsonl` |
-| Idempotency & replay | Implemented | Control-plane `STAGE_SKIPPED` gate on reruns and `--replay` override across all 6 stages |
+| Idempotency & replay | Implemented | Control-plane `STAGE_SKIPPED` gate on reruns; `--replay` forces the selected action and, for Bronze/Silver, its downstream data stages |
 | Monitoring dashboard | Implemented | Read-only FastAPI dashboard (currently derives summaries from `logs/application.log`) |
 | Email reporting | Implemented | Optional multipart text/HTML report via Gmail SMTP and `--send-report` |
-| Kafka streaming ingestion | Planned | See [ADR 002](https://www.google.com/search?q=docs%2Fadr%2F002_why_kafka.md) |
+| Kafka streaming ingestion | Planned | See [ADR 002](docs/adr/002_why_kafka.md) |
 | Airflow orchestration | Planned | Placeholder DAG structure under `airflow/` |
 
 ## Architecture
@@ -41,19 +41,23 @@ flowchart LR
     SLV --> GLD[("Gold<br/>dbt star schema, Delta")]
     GLD --> PG[("PostgreSQL<br/>schema gold + audit")]
     PG --> BI["Analysts / BI tools"]
-    EVENTS["run_events.jsonl<br/>+ application.log"] -.-> DASH["Pipeline dashboard<br/>FastAPI"]
-    EVENTS -.-> REPORT["Email report<br/>text + HTML"]
+    EVENTS["run_events.jsonl<br/>Run/stage lifecycle events"] -.-> GEN
+    EVENTS -.-> BRZ
+    EVENTS -.-> SLV
+    EVENTS -.-> GLD
+    APPLOG["application.log<br/>Dashboard and report input"] -.-> DASH["Pipeline dashboard<br/>FastAPI"]
+    APPLOG -.-> REPORT["Email report<br/>text + HTML"]
 ```
 
-The CLI runs either the full six-stage pipeline (`pool → dataset → bronze → silver → gold → publish`) or any individual stage. Every stage is safe to re-run: Bronze replaces only the active `_batch_id` partition, Silver upserts by primary key and replaces only the active batch's quarantine rows, Gold rebuilds deterministic dbt tables with Delta `userMetadata` lineage, and PostgreSQL serving upserts via a transactional staging table. Re-running a `--batch-id` automatically skips stages that already succeeded in `run_events.jsonl` unless `--replay` is specified.
+The CLI runs the data pipeline (`pool → dataset → bronze → silver → gold`) or an individual stage. PostgreSQL publishing is separate and runs with `--publish`; `--all` stops after Gold. Every stage is safe to re-run: Bronze replaces only the active `_batch_id` partition, Silver upserts by primary key and replaces only the active batch's quarantine rows, Gold rebuilds deterministic dbt tables with Delta `userMetadata` lineage, and PostgreSQL serving replaces target rows transactionally from a staging table. Re-running a `--batch-id` automatically skips stages that already succeeded in `run_events.jsonl` unless `--replay` is specified.
 
 ### Datasets
 
-Eight related datasets: customers, geolocation, orders, order items, payments, reviews, products, and sellers. Schema contracts in [contracts/](https://www.google.com/search?q=contracts%2F) define the expected shape of each. Runtime settings, generator distributions, and service settings live in [config/](https://www.google.com/search?q=config%2F).
+Eight related datasets: customers, geolocation, orders, order items, payments, reviews, products, and sellers. Schema contracts in [contracts/](contracts/) define the expected shape of each. Runtime settings, generator distributions, and service settings live in [config/](config/).
 
 ### Gold data model
 
-Gold is a star schema with shared dimensions. Full column lists, keys, and validation rules are in the [Gold catalog](https://www.google.com/search?q=docs%2Fcatalog.md).
+Gold is a star schema with shared dimensions. Full column lists, keys, and validation rules are in the [Gold catalog](docs/catalog.md).
 
 | Table | One row per | Primary key | Published to PostgreSQL |
 | --- | --- | --- | --- |
@@ -72,12 +76,12 @@ Surrogate keys are `xxhash64` of the business ID. Payments and reviews are aggre
 
 ## Requirements
 
-* Python 3.11 or 3.12 (tested in CI)
+* Python 3.12 (tested in CI)
 * Java 17 for Spark
-* [uv](https://www.google.com/search?q=https%3A%2F%2Fdocs.astral.sh%2Fuv%2F) for environments and dependencies
-* PostgreSQL, for `--init-db` and `--publish` (or `--all`)
+* [uv](https://docs.astral.sh/uv/) for environments and dependencies
+* PostgreSQL, for `--init-db` and `--publish`
 
-Dependencies are declared in [pyproject.toml](https://www.google.com/search?q=pyproject.toml) and locked in [uv.lock](https://www.google.com/search?q=uv.lock).
+Dependencies are declared in [pyproject.toml](pyproject.toml) and locked in [uv.lock](uv.lock).
 
 ## Quick start
 
@@ -87,7 +91,7 @@ cd ELT-LAKEHOUSE
 uv sync
 ```
 
-Precomputed profiling distributions are included under `data/profiling/`. To re-download the public Olist dataset from Kaggle and rebuild those profiles, configure [Kaggle API credentials](https://www.google.com/search?q=https%3A%2F%2Fwww.kaggle.com%2Fdocs%2Fapi) and run:
+Precomputed profiling distributions are included under `data/profiling/`. To re-download the public Olist dataset from Kaggle and rebuild those profiles, configure [Kaggle API credentials](https://www.kaggle.com/docs/api) and run:
 
 ```bash
 uv run elt --init-data
@@ -101,14 +105,14 @@ Raw CSV files in `data/raw/` are local artifacts excluded from Git; `--init-data
 | --- | --- | --- |
 | `uv run elt --init-data` | Downloads source CSVs and rebuilds profiling metadata | `data/raw/`, `data/profiling/` |
 | `uv run elt --init-db` | Creates or updates PostgreSQL roles, schema, tables, and indexes | PostgreSQL schema `gold` |
-| `uv run elt --all` | Runs `pool → dataset → bronze → silver → gold → publish` | All layers and PostgreSQL `gold` |
-| `uv run elt --build-pool` | Generates customer, product, and seller pools | `metadata/pools/` |
+| `uv run elt --all` | Runs `pool → dataset → bronze → silver → gold` | Bronze, Silver, and Gold; does not publish to PostgreSQL |
+| `uv run elt --build-pool` | Generates customer, customer-location, product, and seller pools | `metadata/pools/` |
 | `uv run elt --build-dataset` | Generates related Parquet datasets and `_manifest.json` | `storage/generated/<batch_id>/` |
 | `uv run elt --bronze` | Ingests the selected batch into Bronze Delta | `storage/bronze/` |
 | `uv run elt --silver` | Validates and merges batch records; quarantines invalid rows | `storage/silver/` |
 | `uv run elt --gold` | Builds and tests the dbt Gold models | `storage/gold/` |
-| `uv run elt --publish` | Upserts Gold tables to PostgreSQL and logs publish audit | PostgreSQL schema `gold` |
-| `uv run elt --dashboard` | Starts the dashboard at [http://127.0.0.1:5000](https://www.google.com/search?q=http%3A%2F%2F127.0.0.1%3A5000) |  |
+| `uv run elt --publish` | Replaces PostgreSQL Gold table rows and logs publish audit | PostgreSQL schema `gold` |
+| `uv run elt --dashboard` | Starts the dashboard at [http://127.0.0.1:5000](http://127.0.0.1:5000) |  |
 | `uv run elt --test` | Runs the pytest suite |  |
 
 #### `elt` options
@@ -117,10 +121,11 @@ Raw CSV files in `data/raw/` are local artifacts excluded from Git; `--init-data
 | --- | --- |
 | `--run-id <id>` | Use an external run ID (e.g., CI run ID); otherwise one is generated |
 | `--batch-id <id>` | Target a specific batch for generation, ingestion, or recovery |
-| `--replay` | Force re-execution of a stage even if it already succeeded for that `--batch-id` |
+| `--replay` | Force re-execution for that `--batch-id`; Bronze/Silver actions also rerun downstream data stages |
 | `--send-report` | Email a pipeline summary after the selected action |
 
-Action flags are mutually exclusive. Example end-to-end run with email summary:
+Action flags are mutually exclusive. Example pipeline run through Gold with an
+email summary:
 
 ```bash
 uv run elt --init-data
@@ -128,17 +133,17 @@ uv run elt --init-db
 uv run elt --all --send-report
 ```
 
-To recover a failed batch without re-running completed stages, pass the same `--batch-id`. To force a clean re-execution of a specific stage, add `--replay`:
+To recover a failed batch without re-running completed stages, pass the same `--batch-id`. For a forced rerun, add `--replay`; when used with `--bronze` or `--silver`, the selected stage and downstream data stages run again:
 
 ```bash
 uv run elt --silver --batch-id <batch_id> --replay
 ```
 
-To run only through Gold without PostgreSQL, invoke the individual stage flags through `--gold`.
+`uv run elt --all` runs through Gold without publishing to PostgreSQL. Publish separately with `uv run elt --publish`.
 
 ### Default data volume
 
-The default configuration creates pools of 1,000,000 customers, 100,000 products, and 200,000 sellers, and a dataset of 800,000 orders. Lower these values in [config/generator_config.yaml](https://www.google.com/search?q=config%2Fgenerator_config.yaml) when developing on a smaller machine.
+The default configuration creates pools of 50,000 customers, 5,000 products, and 1,000 sellers, and a dataset of 40,000 orders. Lower these values in [config/generator_config.yaml](config/generator_config.yaml) when developing on a smaller machine.
 
 ## Configuration
 
@@ -152,9 +157,9 @@ The default configuration creates pools of 1,000,000 customers, 100,000 products
 
 ### Serving Gold to PostgreSQL
 
-`--publish` reads the Gold Delta tables with Spark, stages each table into a temporary `__staging` table over JDBC, and merges it into the target table inside a single `psycopg` transaction (`INSERT ... ON CONFLICT (<pk>) DO UPDATE SET ...`), then drops the staging table. After each table it verifies row counts and records the run in `gold.pipeline_publish_audit`. Gold is not rebuilt, so a failed publish can be retried independently.
+`--publish` reads the Gold Delta tables with Spark, stages each table into a temporary `__staging` table over JDBC, then replaces the target table's rows with `TRUNCATE` + `INSERT` in a single `psycopg` transaction and drops the staging table. After each table it verifies row counts and records the run in `gold.pipeline_publish_audit`. Gold is not rebuilt, so a failed publish can be retried independently.
 
-1. Initialize the database as an administrator. The idempotent configurator applies `setup.sql`, `create_tables.sql`, and `create_indexes.sql` in one transaction:
+1. Initialize the database as an administrator. The idempotent configurator creates or rotates application login roles and applies the schema, tables, indexes, and grants:
 
    ```bash
    uv run elt --init-db
@@ -164,17 +169,25 @@ The default configuration creates pools of 1,000,000 customers, 100,000 products
 
    | Variable | Default | Meaning |
    | --- | --- | --- |
-   | `POSTGRES_HOSTNAME` | none | PostgreSQL host |
+   | `POSTGRES_HOST` | `localhost` | PostgreSQL host |
    | `POSTGRES_PORT` | `5432` | Database port |
-   | `POSTGRES_DATABASE` | none | Database name (default in `setup.sql`: `elt_lakehouse`) |
-   | `POSTGRES_USER` | none | Administrator capable of creating roles and schemas |
-   | `POSTGRES_PASSWORD` | none, required | Administrator password |
+   | `POSTGRES_DB` | `elt_lakehouse` | Database name |
+   | `POSTGRES_ADMIN_USER` | none, required | Administrator capable of creating roles and schemas |
+   | `POSTGRES_ADMIN_PASSWORD` | none, required | Administrator password |
+   | `POSTGRES_PASSWORD` | none, required | `gold_loader` password, also rotated by `--init-db` |
+   | `POSTGRES_READER_PASSWORD` | none, required for `--init-db` | `gold_reader` password, also rotated by `--init-db` |
 
-2. Set `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` for the serving stage.
+2. Set `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` for the serving stage. `POSTGRES_USER` must be `gold_loader` (or another role granted the required Gold permissions).
+
+`--init-db` creates or alters the `gold_loader` and `gold_reader` login roles
+with the supplied passwords every time it runs. Rotate any credentials that
+were previously committed by setting new `POSTGRES_PASSWORD` and
+`POSTGRES_READER_PASSWORD` values, then rerun `uv run elt --init-db` with the
+administrator credentials.
 
 3. Run `uv run elt --publish`.
 
-Table names, schema, and JDBC settings live in [config/postgress_config.yaml](https://www.google.com/search?q=config%2Fpostgress_config.yaml). Keep `create_missing_tables: false` and initialize with `--init-db` so primary keys and indexes exist for `ON CONFLICT` upserts.
+Table names, schema, and JDBC settings live in [config/postgress_config.yaml](config/postgress_config.yaml). Initialize with `--init-db` to create the target tables, indexes, and grants before publishing; publish fails if a configured table is missing.
 
 ### Email reporting
 
@@ -201,11 +214,11 @@ Do not commit `.env` files or credentials. If the variables are missing, email d
 uv run pytest
 ```
 
-CI runs an import smoke test, data-quality checks, and unit tests on Python 3.11 and 3.12 (96 tests total):
+CI runs an import smoke test, data-quality checks, and unit tests on Python 3.12:
 
-* [tests/unit/](https://www.google.com/search?q=tests%2Funit%2F): generators, parallel chunking, configuration, dashboard parsing, idempotency & replay (`test_idempotency.py`), PostgreSQL DDL (`test_postgres_ddl.py`), and serving (`test_postgres_serving.py`)
-* [tests/data_quality/](https://www.google.com/search?q=tests%2Fdata_quality%2F): nulls, duplicates, business rules, statistics, and referential integrity
-* [tests/integration/](https://www.google.com/search?q=tests%2Fintegration%2F): end-to-end Bronze-to-Silver and dataset build paths (requires Spark)
+* [tests/unit/](tests/unit/): generators, parallel chunking, configuration, dashboard parsing, idempotency & replay (`test_idempotency.py`), PostgreSQL DDL (`test_postgres_ddl.py`), and serving (`test_postgres_serving.py`)
+* [tests/data_quality/](tests/data_quality/): nulls, duplicates, business rules, statistics, and referential integrity
+* [tests/integration/](tests/integration/): end-to-end Bronze-to-Silver and dataset build paths (requires Spark)
 
 The PostgreSQL DDL tests parse the SQL with `pglast` and compare every table's columns against the dbt Gold models so the two cannot drift apart.
 
@@ -241,16 +254,17 @@ airflow/            Placeholder DAG structure (planned)
 
 ## Documentation
 
-* [Gold layer catalog](https://www.google.com/search?q=docs%2Fcatalog.md): grains, keys, sources, and columns
-* [Architecture diagrams](https://www.google.com/search?q=docs%2Farchitecture%2F)
-* [Architecture decision records](https://www.google.com/search?q=docs%2Fadr%2F): why Delta Lake, Kafka, and dbt
-* [Runbook: pipeline failure](https://www.google.com/search?q=docs%2Frunbooks%2Fpipeline_failure.md)
-* [Execution tracking implementation](https://www.google.com/search?q=src%2Felt_lakehouse%2Ftracking%2FREADME.md)
+* [Documentation index](docs/README.md): recommended reading order and current documentation map
+* [Gold layer catalog](docs/catalog.md): grains, keys, sources, and columns
+* [Architecture diagrams](docs/architecture/)
+* [Architecture decision records](docs/adr/): why Delta Lake, Kafka, and dbt
+* [Runbook: pipeline failure](docs/runbooks/pipeline_failure.md)
+* [Execution tracking implementation](src/elt_lakehouse/tracking/README.md)
 
 ## Roadmap
 
 1. **Event-driven dashboard and reporting.** Read structured `RUN_*` and `STAGE_*` events from `run_events.jsonl` directly instead of parsing log text.
-2. **Kafka streaming ingestion.** Producer, consumer, and Kafka-to-Bronze job with replay and recovery ([runbook](https://www.google.com/search?q=docs%2Frunbooks%2Fkafka_recovery.md)).
+2. **Kafka streaming ingestion.** Producer, consumer, and Kafka-to-Bronze job with replay and recovery ([runbook](docs/runbooks/kafka_recovery.md)).
 3. **Airflow orchestration.** Complete DAGs under `airflow/` to schedule and orchestrate stage runs.
 
 ## Known limitations

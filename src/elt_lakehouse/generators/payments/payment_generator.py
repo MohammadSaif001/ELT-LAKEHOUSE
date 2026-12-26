@@ -1,6 +1,3 @@
-from elt_lakehouse.spark.common.logger import get_logger
-
-logger = get_logger(__name__)
 from typing import Literal
 
 from elt_lakehouse.config.config_loader import load_yaml
@@ -8,6 +5,9 @@ from elt_lakehouse.generators.base.distribution_loader import (
     load_distribution,
     weighted_choice,
 )
+from elt_lakehouse.spark.common.logger import get_logger
+
+logger = get_logger(__name__)
 
 PAYMENT_TYPE_DIST = load_distribution("payment_type_distribution.json")
 

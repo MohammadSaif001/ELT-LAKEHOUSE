@@ -22,7 +22,16 @@ select or replay a batch with a supported data action. Bronze output carries
 batch metadata; Silver merges by entity keys and replaces quarantine rows for
 the current batch.
 
+```bash
+uv run elt --bronze --batch-id <batch_id> --run-id <run_id>
+uv run elt --silver --batch-id <batch_id> --replay
+```
+
+`--replay` bypasses the successful-stage event check in
+`metadata/pipeline_state/run_events.jsonl` for the selected batch. When used
+with `--bronze` or `--silver`, it reruns that stage and downstream data stages.
+Without `--replay`, already succeeded stages are skipped.
+
 These features enable batch-scoped reruns, not automatic stage resume or
 overlapping-run prevention. The dashboard and email report still derive run
-summaries from log text. The proposed future lifecycle and schema are in the
-[execution-tracking design guide](../../../visual/ELT-Execution-Tracking.md).
+summaries from log text.

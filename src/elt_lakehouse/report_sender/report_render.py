@@ -342,12 +342,15 @@ def _kpi_card(label: str, value: str, caption: str, color: str = "#0f172a") -> s
 
 
 def _layers_table(layers: list) -> str:
-    rows = "".join(f"""<tr>
+    rows = "".join(
+        f"""<tr>
             <td style="padding:10px 14px;border-top:{"0" if index == 0 else "1px solid #e2e8f0"};border-left:4px solid {_STATUS_STYLES.get(layer["status"], _GREY)[2]};font-weight:600;">{html.escape(layer["name"])}</td>
             <td style="padding:10px 8px;border-top:{"0" if index == 0 else "1px solid #e2e8f0"};">{_badge(layer["status"])}</td>
             <td style="padding:10px 8px;border-top:{"0" if index == 0 else "1px solid #e2e8f0"};text-align:right;font-family:{_MONO};color:#0f172a;white-space:nowrap;">{html.escape(layer["duration"])}</td>
             <td style="padding:10px 14px 10px 4px;border-top:{"0" if index == 0 else "1px solid #e2e8f0"};text-align:right;font-family:{_MONO};font-size:11px;color:#64748b;width:44px;white-space:nowrap;">{html.escape(layer["share"])}</td>
-        </tr>""" for index, layer in enumerate(layers))
+        </tr>"""
+        for index, layer in enumerate(layers)
+    )
     return (
         f'<table {_TABLE} style="font-size:13px;border:1px solid #e2e8f0;'
         f'border-radius:6px;border-collapse:separate;overflow:hidden;">{rows}</table>'
