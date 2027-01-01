@@ -33,10 +33,13 @@
   {% call m.kpi('dbt tests', (dbt_summary.tests_passed ~ ' / ' ~ dbt_summary.tests_total) if dbt_summary else 'N/A', ((dbt_summary.tests_failed + dbt_summary.tests_errored) ~ ' failed, ' ~ (dbt_summary.tests_warned | plural('warning'))) if dbt_summary else 'No saved results') %}{% endcall %}
 </section>
 
+{{ m.run_context(overview, telemetry.gantt) }}
+
 <div class="grid">
   <section class="panel span-12">
-    {{ m.panel_head('Latest run timeline', 'Each bar spans one stage, measured from the start of the run.', telemetry.gantt.total_label ~ ' total' if telemetry.gantt else none) }}
-    {{ m.chart('gantt', 'Latest run timeline') }}
+    {% set showing_previous = telemetry.gantt and telemetry.gantt.showing_previous_run %}
+    {{ m.panel_head('Previous pipeline run timeline' if showing_previous else 'Latest run timeline', ('Current run has no stage activity. Showing run from ' ~ telemetry.gantt.run_started ~ '.') if showing_previous else 'Each bar spans one stage, measured from the start of the run.', telemetry.gantt.total_label ~ ' total' if telemetry.gantt else none) }}
+    {{ m.chart('gantt', 'Previous pipeline run timeline' if showing_previous else 'Latest run timeline') }}
   </section>
 </div>
 

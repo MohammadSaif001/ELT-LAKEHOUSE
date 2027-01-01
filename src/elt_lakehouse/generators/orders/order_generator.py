@@ -23,7 +23,7 @@ ORDER_PURCHASE_TIMESTAMP_HOURS = load_distribution(
 
 # Order purchase timestamp weekday distributions
 ORDER_PURCHASE_TIMESTAMP_WEEKDAYS = load_distribution(
-    "order_purchase_weekdays_distribution.json"
+    "order_purchase_weekday_distribution.json"
 )
 
 # Order purchase timestamp month distributions

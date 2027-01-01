@@ -66,6 +66,11 @@ class RunWindow:
     duration_s: float | None
     stages: list[StageTiming] = field(default_factory=list)
     levels: Counter = field(default_factory=Counter)
+    run_id: str | None = None
+    batch_id: str | None = None
+    latest_execution_id: str | None = None
+    latest_stage: str | None = None
+    latest_stage_status: str | None = None
 
     @property
     def event_total(self) -> int:
@@ -131,11 +136,7 @@ def _build_window(
             None,
         )
         done = next(
-            (
-                e
-                for e in reversed(stage_events)
-                if stage.completion_match.lower() in e.message.lower()
-            ),
+            (e for e in reversed(stage_events) if stage.matches_completion(e.message)),
             None,
         )
         timing = StageTiming(
@@ -170,6 +171,45 @@ def _build_window(
         else:
             timing.duration_s = _seconds(timing.start, timing.end)
         run.stages.append(timing)
+
+    run.run_id = next(
+        (
+            event.fields["run"]
+            for event in window
+            if event.fields.get("run") not in (None, "-")
+        ),
+        None,
+    )
+    run.batch_id = next(
+        (
+            event.fields.get("batch") or event.fields.get("batch_id")
+            for event in reversed(window)
+            if event.fields.get("batch", event.fields.get("batch_id"))
+            not in (None, "-")
+        ),
+        None,
+    )
+    latest_stage_event = next(
+        (
+            event
+            for event in reversed(window)
+            if any(event.logger_name == stage.logger_name for stage in PIPELINE_STAGES)
+        ),
+        None,
+    )
+    if latest_stage_event:
+        latest_stage = next(
+            stage
+            for stage in PIPELINE_STAGES
+            if stage.logger_name == latest_stage_event.logger_name
+        )
+        run.latest_execution_id = latest_stage_event.fields.get("exec")
+        if run.latest_execution_id == "-":
+            run.latest_execution_id = None
+        run.latest_stage = latest_stage.label
+        run.latest_stage_status = next(
+            timing.status for timing in run.stages if timing.key == latest_stage.key
+        )
     return run
 
 
@@ -258,6 +298,17 @@ def build_telemetry(
     runs = build_runs(events)
     recent = runs[-MAX_RUNS:]
     latest = runs[-1] if runs else None
+    timeline_run = latest
+    if latest and not any(stage.events for stage in latest.stages):
+        timeline_run = next(
+            (
+                run
+                for run in reversed(runs[:-1])
+                if any(stage.events for stage in run.stages)
+            ),
+            latest,
+        )
+    showing_previous_run = timeline_run is not latest
 
     # ---- run outcomes & durations ------------------------------------
     outcome = Counter(r.status for r in runs)
@@ -327,7 +378,7 @@ def build_telemetry(
         cur = next(
             (
                 st.duration_s
-                for st in (latest.stages if latest else [])
+                for st in (timeline_run.stages if timeline_run else [])
                 if st.key == meta["key"]
             ),
             None,
@@ -345,16 +396,23 @@ def build_telemetry(
         )
 
     gantt = None
-    if latest and latest.started:
-        origin = latest.started
-        horizon = latest.finished or max(
-            (s.end for s in latest.stages if s.end), default=origin
+    if timeline_run and timeline_run.started:
+        origin = timeline_run.started
+        horizon = timeline_run.finished or max(
+            (s.end for s in timeline_run.stages if s.end), default=origin
         )
         total = max(_seconds(origin, horizon) or 0.0, 0.001)
         gantt = {
             "total_s": total,
             "total_label": _fmt_dur(total),
-            "status": latest.status,
+            "status": timeline_run.status,
+            "showing_previous_run": showing_previous_run,
+            "run_started": _iso(timeline_run.started),
+            "run_id": timeline_run.run_id,
+            "batch_id": timeline_run.batch_id,
+            "latest_execution_id": timeline_run.latest_execution_id,
+            "latest_stage": timeline_run.latest_stage,
+            "latest_stage_status": timeline_run.latest_stage_status,
             "stages": [
                 {
                     "key": s.key,
@@ -368,7 +426,7 @@ def build_telemetry(
                     "warnings": s.warnings,
                     "errors": s.errors,
                 }
-                for i, s in enumerate(latest.stages)
+                for i, s in enumerate(timeline_run.stages)
             ],
         }
 

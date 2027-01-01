@@ -66,6 +66,20 @@ def test_publish_replay_is_not_part_of_cascade(calls, monkeypatch):
     assert calls == ["publish"]
 
 
+def test_dashboard_action_does_not_emit_pipeline_run_events(monkeypatch):
+    orch = PipelineOrchestrator(build_parser().parse_args(["--dashboard"]))
+    monkeypatch.setattr(orch, "_dispatch_action", lambda: None)
+    monkeypatch.setattr(orch, "_stop_spark", lambda: None)
+    emitted = []
+    monkeypatch.setattr(
+        elt_pipeline, "emit_event", lambda **event: emitted.append(event)
+    )
+
+    orch.run()
+
+    assert emitted == []
+
+
 @pytest.mark.parametrize("replay,should_run", [(False, False), (True, True)])
 def test_run_stage_skip_vs_replay(replay, should_run, monkeypatch):
     argv = ["--gold", "--batch-id", "bat_day_20261213_abcd1234"] + (

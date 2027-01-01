@@ -1,0 +1,68 @@
+x-app-env: &app-env
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: ${POSTGRES_DB}
+  POSTGRES_USER: ${POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  POSTGRES_READER_PASSWORD: ${POSTGRES_READER_PASSWORD}
+  POSTGRES_ADMIN_USER: ${POSTGRES_ADMIN_USER}
+  POSTGRES_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
+  GENERATOR_CUSTOMERS: ${GENERATOR_CUSTOMERS:-}
+  GENERATOR_PRODUCTS: ${GENERATOR_PRODUCTS:-}
+  GENERATOR_SELLERS: ${GENERATOR_SELLERS:-}
+  GENERATOR_ORDERS: ${GENERATOR_ORDERS:-}
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: ELT-publisher-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - 5433:5432
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  
+  pipeline:
+    build: .
+    image: elt-pipeline
+    container_name: ELT-pipeline
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *app-env
+      DBT_TARGET: local
+    entrypoint: ["bash", "-c"]
+    command: ["elt --init-db  && elt --all && elt --publish"]
+    volumes:
+      - ./storage:/app/storage
+      - ./metadata/pools:/app/metadata/pools
+      - ./metadata/pipeline_state:/app/metadata/pipeline_state
+      - ./logs:/app/logs
+
+  dashboard:
+    build: .
+    image: elt-dashboard
+    container_name: ELT-dashboard
+    command: ["--dashboard"]
+    environment:
+      DASHBOARD_HOST: 0.0.0.0
+    ports:
+      - 5000:5000
+    volumes:
+      - ./storage:/app/storage
+      - ./metadata/pools:/app/metadata/pools
+      - ./metadata/pipeline_state:/app/metadata/pipeline_state
+      - ./logs:/app/logs
+
+volumes:
+  postgres_data:
+

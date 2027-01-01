@@ -1,7 +1,7 @@
 /* Small UI behaviours: refresh, optional auto-refresh, log filtering. */
 (() => {
   "use strict";
-  const AUTO_KEY = "elt-dashboard-auto-refresh";
+  const AUTO_KEY = "elt-dashboard-auto-refresh-v2";
   const button = document.getElementById("refresh-report");
   const status = document.getElementById("refresh-status");
   const auto = document.getElementById("auto-refresh");
@@ -20,10 +20,11 @@
     try { localStorage.setItem(AUTO_KEY, on ? "1" : "0"); } catch (e) { /* storage unavailable */ }
   }
   if (auto) {
-    let saved = false;
-    try { saved = localStorage.getItem(AUTO_KEY) === "1"; } catch (e) { /* ignore */ }
-    auto.checked = saved;
-    setAuto(saved);
+    let saved = null;
+    try { saved = localStorage.getItem(AUTO_KEY); } catch (e) { /* ignore */ }
+    const enabled = saved === null || saved === "1";
+    auto.checked = enabled;
+    setAuto(enabled);
     auto.addEventListener("change", () => setAuto(auto.checked));
   }
 

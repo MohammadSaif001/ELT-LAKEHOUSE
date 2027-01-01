@@ -5,9 +5,7 @@
 {% set k = telemetry.kpi %}
 {{ m.head('Pipeline runs', 'Stage and job execution derived from logs/application.log. Output on disk is shown separately under Storage.') }}
 
-{% if overview.latest_run_detail %}
-<div class="notice"><h2>Latest run detail</h2><p>{{ overview.latest_run_detail }}</p></div>
-{% endif %}
+{{ m.run_context(overview, telemetry.gantt) }}
 
 <section class="kpis" aria-label="Run summary">
   {% call m.kpi('Latest execution', overview.latest_run_status | status_badge | safe, overview.last_run_started[:19] if overview.last_run_started else 'No run recorded') %}{% endcall %}
@@ -19,8 +17,9 @@
 
 <div class="grid">
   <section class="panel span-7">
-    {{ m.panel_head('Latest run timeline', none, telemetry.gantt.total_label ~ ' total' if telemetry.gantt else none) }}
-    {{ m.chart('gantt', 'Latest run timeline') }}
+    {% set showing_previous = telemetry.gantt and telemetry.gantt.showing_previous_run %}
+    {{ m.panel_head('Previous pipeline run timeline' if showing_previous else 'Latest run timeline', ('Current run has no stage activity. Showing run from ' ~ telemetry.gantt.run_started ~ '.') if showing_previous else none, telemetry.gantt.total_label ~ ' total' if telemetry.gantt else none) }}
+    {{ m.chart('gantt', 'Previous pipeline run timeline' if showing_previous else 'Latest run timeline') }}
   </section>
   <section class="panel span-5">
     {{ m.panel_head('Stage duration per run') }}

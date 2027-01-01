@@ -31,6 +31,28 @@
 </div>
 {% endmacro %}
 
+{% macro run_context(overview, timeline=none) %}
+{% set showing_previous = timeline and timeline.showing_previous_run %}
+{% set context_run_id = timeline.run_id if showing_previous and timeline.run_id else overview.latest_run_id %}
+{% set context_batch_id = timeline.batch_id if showing_previous and timeline.batch_id else overview.latest_batch_id %}
+{% set context_execution_id = timeline.latest_execution_id if showing_previous and timeline.latest_execution_id else overview.latest_execution_id %}
+{% set context_stage = timeline.latest_stage if showing_previous and timeline.latest_stage else overview.latest_stage %}
+{% set context_stage_status = timeline.latest_stage_status if showing_previous and timeline.latest_stage_status else overview.latest_stage_status %}
+{% set context_status = timeline.status if showing_previous else overview.latest_run_status %}
+<section class="panel" aria-label="Latest pipeline context">
+  {{ panel_head('Previous data run context' if showing_previous else 'Latest pipeline context', 'Current run has no stage activity. IDs below match the previous run timeline.' if showing_previous else 'IDs come from the latest run and stage log context.') }}
+  <div class="table-wrap"><table>
+    <tbody>
+      <tr><th scope="row">Pipeline condition</th><td>{{ context_status | status_badge | safe }}{% if not showing_previous and overview.latest_run_detail %} <span class="muted">{{ overview.latest_run_detail }}</span>{% endif %}</td></tr>
+      <tr><th scope="row">Run ID</th><td><code>{{ context_run_id or 'Not recorded' }}</code></td></tr>
+      <tr><th scope="row">Batch ID</th><td><code>{{ context_batch_id or 'Not recorded' }}</code></td></tr>
+      <tr><th scope="row">Latest stage</th><td>{{ context_stage or 'Not recorded' }}{% if context_stage_status %} {{ context_stage_status | status_badge | safe }}{% endif %}</td></tr>
+      <tr><th scope="row">Latest stage execution ID</th><td><code>{{ context_execution_id or 'Not recorded' }}</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+{% endmacro %}
+
 {% macro chart(name, label) %}
 <div class="chart" data-chart="{{ name }}" role="group" aria-label="{{ label }}"></div>
 {% endmacro %}

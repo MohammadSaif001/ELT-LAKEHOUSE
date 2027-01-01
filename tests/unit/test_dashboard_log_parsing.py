@@ -187,6 +187,28 @@ def test_failed_stage_is_reported_failed(tmp_path):
     )
 
 
+def test_log_reader_separates_tracking_prefix_from_new_style_message(tmp_path):
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "application.log").write_text(
+        "2026-10-29 01:00:00 | INFO | elt_lakehouse.spark.jobs.gold_job | "
+        "run=run-1 batch=batch-1 exec=gold-exec | "
+        "Gold layer build completed successfully duration_s=2.50 command=build\n"
+    )
+
+    event = log_reader.read_application_log_events(tmp_path)[0]
+
+    assert event.message == (
+        "Gold layer build completed successfully duration_s=2.50 command=build"
+    )
+    assert event.fields == {
+        "duration_s": "2.50",
+        "command": "build",
+        "run": "run-1",
+        "batch": "batch-1",
+        "exec": "gold-exec",
+    }
+
+
 def test_field_values_do_not_keep_trailing_commas(tmp_path):
     fields = log_reader._parse_fields(
         "Order dataset generated: records=8000, path=storage/o.parquet, duration_s=2.50"
@@ -225,6 +247,8 @@ def test_dashboard_logger_lines_are_ignored(tmp_path):
     (tmp_path / "logs" / "application.log").write_text(
         "2026-10-29 04:00:01 | INFO | dashboard.services.storage_reader | inspect started\n"
         "continuation of a dashboard record\n"
+        "2026-10-29 04:00:01 | INFO | elt_lakehouse.dashboard.services.status_service | "
+        "run=- batch=- exec=- | Building pipeline overview\n"
         "2026-10-29 04:00:02 | INFO | elt_lakehouse.spark.jobs.silver_job | Silver ok\n"
     )
     events = log_reader.read_application_log_events(tmp_path)
