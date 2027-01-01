@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import argparse
 import subprocess
 import sys
@@ -19,8 +20,8 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-DASHBOARD_HOST: str = "127.0.0.1"
-DASHBOARD_PORT: str = "5000"
+DASHBOARD_HOST: str = os.getenv("DASHBOARD_HOST", "127.0.0.1")
+DASHBOARD_PORT: str = os.getenv("DASHBOARD_PORT", "5000")
 STAGE_ORDER: list[str] = ["bronze", "silver", "gold"]
 
 ACTIONS: list[tuple[str, str]] = [

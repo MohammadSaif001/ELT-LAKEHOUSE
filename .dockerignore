@@ -1,0 +1,15 @@
+.git
+.venv
+.ivy2
+.env
+__pycache__
+*.pyc
+storage
+logs
+metadata/pools
+metadata/pipeline_state
+metadata/checkpoints
+metadata/watermarks
+tests
+docs
+airflow

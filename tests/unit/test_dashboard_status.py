@@ -11,6 +11,7 @@ from elt_lakehouse.dashboard.services import (
     health_service,
     log_reader,
     status_service,
+    telemetry_service,
 )
 from elt_lakehouse.dashboard.services.dbt_reader import DbtRunSummary, DbtTestResult
 
@@ -87,6 +88,178 @@ def test_gold_stage_uses_new_completion_message(tmp_path):
     )
 
     assert gold.status == status_service.STATUS_SUCCESS
+
+
+def test_new_style_run_context_keeps_other_run_stage_logs_out(tmp_path, monkeypatch):
+    _write_log(
+        tmp_path,
+        [
+            (
+                "2026-10-29 01:00:00 | INFO | elt_lakehouse.elt_pipeline | "
+                "run=run-old batch=batch-old exec=- | Starting ELT pipeline."
+            ),
+            (
+                "2026-10-29 01:00:01 | INFO | elt_lakehouse.elt_pipeline | "
+                "run=run-new batch=batch-new exec=- | Starting ELT pipeline."
+            ),
+            (
+                "2026-10-29 01:00:02 | ERROR | elt_lakehouse.spark.jobs.gold_job | "
+                "run=run-old batch=batch-old exec=gold-old | Gold layer build failed."
+            ),
+            (
+                "2026-10-29 01:00:03 | INFO | elt_lakehouse.spark.jobs.gold_job | "
+                "run=run-new batch=batch-new exec=gold-new | "
+                "Gold layer build completed successfully duration_s=2.50"
+            ),
+            (
+                "2026-10-29 01:00:04 | INFO | elt_lakehouse.elt_pipeline | "
+                "run=run-new batch=batch-new exec=- | "
+                "ELT pipeline completed successfully in 3.00 seconds."
+            ),
+        ],
+    )
+
+    overview = status_service.get_overview(tmp_path)
+    gold = next(
+        stage for stage in overview.stages if stage.stage.key == "gold_transformation"
+    )
+
+    assert overview.latest_run_status == status_service.STATUS_SUCCESS
+    assert gold.status == status_service.STATUS_SUCCESS
+    assert gold.duration == "2.50s"
+    assert overview.latest_run_id == "run-new"
+    assert overview.latest_batch_id == "batch-new"
+    assert overview.latest_execution_id == "gold-new"
+    assert overview.latest_stage == "GOLD / DBT TRANSFORMATION"
+    assert overview.latest_stage_status == status_service.STATUS_SUCCESS
+
+    monkeypatch.setattr(dashboard_app, "PROJECT_ROOT", tmp_path)
+    client = TestClient(dashboard_app.app)
+    for route in ("/", "/pipeline-run"):
+        response = client.get(route)
+        assert response.status_code == 200
+        assert "run-new" in response.text
+        assert "batch-new" in response.text
+        assert "gold-new" in response.text
+        assert "SUCCESS" in response.text
+
+
+def test_silver_new_completion_message_marks_stage_and_telemetry_success(tmp_path):
+    _write_log(
+        tmp_path,
+        [
+            (
+                "2027-01-01 15:00:00 | INFO | elt_lakehouse.elt_pipeline | "
+                "run=run-silver batch=batch-silver exec=- | Starting ELT pipeline."
+            ),
+            (
+                "2027-01-01 15:00:01 | INFO | elt_lakehouse.spark.jobs.silver_job | "
+                "run=run-silver batch=batch-silver exec=slv-exec | "
+                "Starting silver layer processing."
+            ),
+            (
+                "2027-01-01 15:02:06 | INFO | elt_lakehouse.spark.jobs.silver_job | "
+                "run=run-silver batch=batch-silver exec=slv-exec | "
+                "Silver layer processing completed successfully in duration_s=125.11"
+            ),
+            (
+                "2027-01-01 15:02:07 | INFO | elt_lakehouse.elt_pipeline | "
+                "run=run-silver batch=batch-silver exec=- | "
+                "ELT pipeline completed successfully in 127.00 seconds."
+            ),
+        ],
+    )
+
+    overview = status_service.get_overview(tmp_path)
+    silver = next(
+        stage for stage in overview.stages if stage.stage.key == "silver_transformation"
+    )
+    run = telemetry_service.build_runs(
+        log_reader.read_application_log_events(tmp_path)
+    )[0]
+    silver_timing = next(
+        stage for stage in run.stages if stage.key == "silver_transformation"
+    )
+
+    assert silver.status == status_service.STATUS_SUCCESS
+    assert silver.duration == "125.11s"
+    assert silver_timing.status == "SUCCESS"
+    assert silver_timing.duration_exact
+    assert silver_timing.duration_s == 125.11
+
+
+def test_overview_recent_events_are_limited_to_eight(tmp_path, monkeypatch):
+    _write_log(
+        tmp_path,
+        [
+            _log_line(
+                f"2027-01-01 15:00:{second:02d}",
+                "INFO",
+                "test.logger",
+                f"event-{second}",
+            )
+            for second in range(12)
+        ],
+    )
+    monkeypatch.setattr(dashboard_app, "PROJECT_ROOT", tmp_path)
+
+    response = TestClient(dashboard_app.app).get("/")
+
+    assert response.status_code == 200
+    events_section = response.text.split('<ul class="events">', 1)[1].split("</ul>", 1)[
+        0
+    ]
+    assert events_section.count("<li ") == 8
+    assert "event-11" in events_section
+    assert "event-3" not in events_section
+
+
+def test_gantt_shows_previous_run_when_new_run_has_no_stage_logs(tmp_path, monkeypatch):
+    _write_log(
+        tmp_path,
+        [
+            (
+                "2027-01-01 15:00:00 | INFO | elt_lakehouse.elt_pipeline | "
+                "run=data-run batch=- exec=- | Starting ELT pipeline."
+            ),
+            (
+                "2027-01-01 15:00:10 | INFO | elt_lakehouse.spark.jobs.gold_job | "
+                "run=data-run batch=batch-previous exec=gold-exec | "
+                "Gold layer build completed successfully duration_s=5.00"
+            ),
+            (
+                "2027-01-01 15:00:11 | INFO | elt_lakehouse.elt_pipeline | "
+                "run=data-run batch=batch-previous exec=- | "
+                "ELT pipeline completed successfully in 11.00 seconds."
+            ),
+            (
+                "2027-01-01 15:01:00 | INFO | elt_lakehouse.elt_pipeline | "
+                "run=dashboard-run batch=- exec=- | Starting ELT pipeline."
+            ),
+        ],
+    )
+    overview = status_service.get_overview(tmp_path)
+    telemetry = telemetry_service.build_telemetry(tmp_path, overview, None)
+
+    assert overview.latest_run_status == status_service.STATUS_RUNNING
+    assert telemetry["gantt"]["showing_previous_run"]
+    assert telemetry["gantt"]["status"] == "SUCCESS"
+    assert telemetry["gantt"]["stages"][-1]["key"] == "gold_transformation"
+    assert telemetry["gantt"]["stages"][-1]["status"] == "SUCCESS"
+    assert telemetry["gantt"]["run_id"] == "data-run"
+    assert telemetry["gantt"]["batch_id"] == "batch-previous"
+    assert telemetry["gantt"]["latest_execution_id"] == "gold-exec"
+    assert telemetry["gantt"]["latest_stage"] == "GOLD / DBT TRANSFORMATION"
+    assert telemetry["gantt"]["latest_stage_status"] == "SUCCESS"
+
+    monkeypatch.setattr(dashboard_app, "PROJECT_ROOT", tmp_path)
+    response = TestClient(dashboard_app.app).get("/")
+    assert response.status_code == 200
+    assert "Previous pipeline run timeline" in response.text
+    assert "Current run has no stage activity" in response.text
+    assert "data-run" in response.text
+    assert "batch-previous" in response.text
+    assert "gold-exec" in response.text
 
 
 def test_incomplete_latest_run_does_not_inherit_old_success_or_output(tmp_path):

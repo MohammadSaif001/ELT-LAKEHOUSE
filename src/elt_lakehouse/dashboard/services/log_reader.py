@@ -20,7 +20,7 @@ _LOG_FIELD_RE = re.compile(
 _EVENT_START_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:,\d+)? \| ")
 
 # Dashboard loggers must not feed the dashboard's own view of the pipeline.
-_IGNORED_LOGGER_PREFIXES = ("dashboard.",)
+_IGNORED_LOGGER_PREFIXES = ("dashboard.", "elt_lakehouse.dashboard.")
 
 _CACHE: dict[Path, tuple[float, int, list["LogEvent"]]] = {}
 
@@ -88,9 +88,20 @@ def read_application_log_events(project_root: Path) -> list[LogEvent]:
     skipping = False  # True while inside a record from an ignored logger
     for line in lines:
         line = line.rstrip("\n")
-        parts = line.split(" | ", 3)
-        if len(parts) == 4 and _EVENT_START_RE.match(line):
-            timestamp, level, logger_name, message = parts
+        parts = line.split(" | ", 4)
+        if len(parts) in (4, 5) and _EVENT_START_RE.match(line):
+            timestamp, level, logger_name = parts[:3]
+            if len(parts) == 5:
+                context, message = parts[3:]
+                context_fields = _parse_fields(context)
+                if {"run", "batch", "exec"}.issubset(context_fields):
+                    fields = {**_parse_fields(message), **context_fields}
+                else:
+                    message = f"{context} | {message}"
+                    fields = _parse_fields(message)
+            else:
+                message = parts[3]
+                fields = _parse_fields(message)
             logger_name = logger_name.strip()
             skipping = logger_name.startswith(_IGNORED_LOGGER_PREFIXES)
             if skipping:
@@ -102,7 +113,7 @@ def read_application_log_events(project_root: Path) -> list[LogEvent]:
                     level.strip(),
                     logger_name,
                     message,
-                    _parse_fields(message),
+                    fields,
                 )
             )
         elif events and not skipping:

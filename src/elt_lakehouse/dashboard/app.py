@@ -295,9 +295,7 @@ def index(request: Request):
             log_reader.LogEvent(
                 e.timestamp, e.level, e.logger_name, sanitize_log(e.message)
             )
-            for e in reversed(
-                log_reader.read_application_log_events(PROJECT_ROOT)[-100:]
-            )
+            for e in reversed(log_reader.read_application_log_events(PROJECT_ROOT)[-8:])
         ],
         active_page="home",
         page_number="01",

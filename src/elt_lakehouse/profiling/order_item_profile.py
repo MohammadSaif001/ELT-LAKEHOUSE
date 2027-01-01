@@ -52,7 +52,7 @@ def build_order_item_profiles() -> None:
     }
     save_profile(
         stats,
-        "order_item_freight_value_stats.json",
+        "order_freight_value_stats.json",
     )
     logger.info("Generated order item freight value stats")
 

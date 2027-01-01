@@ -8,7 +8,11 @@ API also provides a machine-readable status response.
 The dashboard does not start jobs, schedule work, or modify pipeline data.
 Although orchestration writes structured events to
 `metadata/pipeline_state/run_events.jsonl`, dashboard summaries are currently
-derived from `logs/application.log`.
+derived from `logs/application.log`. The parser supports the current
+`run=... batch=... exec=... | message` log prefix and uses its run ID to keep events
+from separate pipeline runs distinct; older log lines remain supported.
+The Overview and Pipeline runs pages show the latest run condition, run and batch
+IDs, and the latest stage execution ID when available.
 
 ## Requirements
 
@@ -72,7 +76,7 @@ generated or estimated.
 
 | Graph | Source |
 | --- | --- |
-| Latest run timeline, stage duration per run | Stage logger events in `logs/application.log`. Exact when the completion message contains `duration_s=...`, otherwise derived from event timestamps. |
+| Latest run timeline, stage duration per run | Stage logger events in `logs/application.log`. If the newest run has no stage activity yet, the timeline is labeled and falls back to the most recent run with stage events. Exact when the completion message contains `duration_s=...`, otherwise derived from event timestamps. |
 | Run duration, outcomes, success rate | `elt_pipeline` start, success and failure messages. |
 | Log activity, events by stage | Parsed pipeline lines from `logs/application.log`, grouped by level, time bucket and logger. |
 | dbt tests and model runtime | `dbt_gold/target/run_results.json`. |
@@ -88,8 +92,8 @@ Python or JavaScript dependencies and nothing is loaded from a CDN. The
 dashboard follows the system light or dark setting. All colours are tokens at
 the top of `static/css/report.css`.
 
-The **Refresh** button reloads the page. **Auto-refresh** reloads every 30
-seconds and remembers its setting in the browser.
+The **Refresh** button reloads the page. **Auto-refresh** is enabled by
+default, reloads every 30 seconds, and remembers your setting in the browser.
 
 ## Related documentation
 

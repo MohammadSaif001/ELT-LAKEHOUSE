@@ -28,6 +28,14 @@ class Stage:
     logger_name: str
     completion_match: str
     jobs: list[Job] = field(default_factory=list)
+    completion_aliases: tuple[str, ...] = ()
+
+    def matches_completion(self, message: str) -> bool:
+        text = message.lower()
+        return any(
+            marker.lower() in text
+            for marker in (self.completion_match, *self.completion_aliases)
+        )
 
 
 PIPELINE_STAGES: list[Stage] = [
@@ -171,7 +179,7 @@ PIPELINE_STAGES: list[Stage] = [
         key="silver_transformation",
         label="SILVER TRANSFORMATION",
         logger_name="elt_lakehouse.spark.jobs.silver_job",
-        completion_match="All data validations completed successfully",
+        completion_match="Silver layer processing completed successfully",
         jobs=[
             Job(
                 "silver_tables",
@@ -180,6 +188,7 @@ PIPELINE_STAGES: list[Stage] = [
                 "storage/silver",
             ),
         ],
+        completion_aliases=("All data validations completed successfully",),
     ),
     Stage(
         key="gold_transformation",

@@ -82,6 +82,6 @@ def build_payment_profiles() -> None:
 
     save_profile(
         payment_sequential,
-        "payment_sequential_distribution.json",
+        "payment_sequence_distribution.json",
     )
     logger.info("Generated payment sequence stats and distribution")
